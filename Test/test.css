@@ -1,36 +1,42 @@
 /* ------------------------------------------------------------------
-   Theme tokens
-   Light values live in :root, dark values in the prefers-color-scheme
-   block at the end (the script flips that block for the "Col" cookie).
-   Note: the scripts detect dark mode by reading the green channel of
-   the body background, so the dark body background must stay #000.
+   Theme tokens: a dark "control room" look (navy ground, flat bordered
+   panels, monospace type, teal/orange signal colours), with a light
+   variant. Light values live in :root, dark values in the
+   prefers-color-scheme block at the end (the script flips that block for
+   the "Col" cookie).
+   The scripts detect dark mode by reading the body background's green
+   channel (0 = dark), so in dark mode the body background is transparent
+   and the ground colour is painted on <html> instead.
 ------------------------------------------------------------------- */
 :root {
-    --bg: #eef1f5;
-    --surface: #ffffff;
-    --surface-2: #e3e7ee;
-    --track: #e7ebf1;
-    --fill: #cfe0fd;
-    --text: #1d2330;
-    --muted: #6b7385;
-    --accent: #2f7cf6;
-    --accent-2: #e5484d;
-    --on-accent: #ffffff;
-    --border: #0f172a0f;
-    --shadow: 0 1px 2px #0f172a0f, 0 4px 14px #0f172a12;
-    --bar: #eef1f5b8;
-    --shadow-h: 0 2px 4px #0f172a14, 0 8px 22px #0f172a1f;
-    --radius: 14px;
-    --radius-s: 10px;
-    --thumb-a: #e5484d;
-    --thumb-b: #2f7cf6;
+    --ground: #e9eef2;
+    --surface: #f8fbfc;
+    --surface-2: #dfe6ec;
+    --track: #e2e9ee;
+    --fill: #b9ece4;
+    --text: #0d1a24;
+    --muted: #5b6f80;
+    --accent: #14b8a3;
+    --accent-2: #e8405f;
+    --warm: #e07b1c;
+    --on-accent: #07131a;
+    --border: #c9d5de;
+    --grid: #0d1a240a;
+    --shadow: none;
+    --bar: #e9eef2d9;
+    --shadow-h: 0 0 0 1px var(--accent);
+    --radius: 4px;
+    --radius-s: 4px;
+    --thumb-a: #e07b1c;
+    --thumb-b: #14b8a3;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
     color-scheme: light;
 }
 
 * {
     box-sizing: border-box;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    font-size: 12pt;
+    font-family: var(--mono);
+    font-size: 11pt;
     margin: 0;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
@@ -40,9 +46,16 @@ body {
     user-select: none;
     -webkit-user-select: none;
     margin: 0;
-    background: var(--bg);
+    background: var(--ground);
     color: var(--text);
     -webkit-font-smoothing: antialiased;
+}
+
+html {
+    background-color: var(--ground);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+    min-height: 100%;
 }
 
 #dateV {
@@ -92,8 +105,9 @@ iframe {
     position: fixed;
     transition: 0.3s ease-out;
     justify-content: center;
-    font-weight: 600;
-    letter-spacing: .01em;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    border-bottom: 1px solid var(--border);
     -webkit-backdrop-filter: saturate(180%) blur(14px);
     backdrop-filter: saturate(180%) blur(14px);
 }
@@ -164,10 +178,11 @@ iframe {
 
 .valuesBig,
 .valuesBig * {
-    font-size: 10pt;
+    font-size: 8pt;
     font-weight: 600 !important;
     color: var(--muted);
-    letter-spacing: .02em;
+    letter-spacing: .08em;
+    text-transform: uppercase;
 }
 
 #sensorList {
@@ -435,16 +450,17 @@ iframe {
 }
 
 .valueBig {
-    font-size: 26pt;
-    font-weight: 300;
+    font-size: 24pt;
+    font-weight: 700;
     text-align: right;
-    letter-spacing: -.02em;
+    letter-spacing: -.04em;
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
 .valueBig span {
-    font-size: 11pt;
+    font-size: 9pt;
+    font-weight: 400;
     color: var(--muted);
     letter-spacing: 0;
 }
@@ -554,7 +570,8 @@ input[type=number] {
 
 .sensors,
 .sensors * {
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: -.01em;
 }
 
 .row {
@@ -568,12 +585,17 @@ input[type=number] {
     padding-right: 1px;
     overflow-wrap: anywhere;
     color: var(--muted);
-    font-size: 10pt;
+    font-size: 8pt;
+    letter-spacing: .04em;
+    text-transform: uppercase;
 }
 
 .on .odd,
-.alert .odd {
-    color: #ffffffc0;
+.alert .odd,
+.on .even span,
+.alert .even span {
+    color: var(--on-accent);
+    opacity: .75;
 }
 
 .odd:hover {
@@ -581,25 +603,20 @@ input[type=number] {
 }
 
 .even {
+    font-weight: 700;
     display: flex;
     word-spacing: -2px;
     white-space: nowrap;
     height: 20px;
     align-items: center;
     justify-content: flex-end;
-    font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
 
 .even span {
     color: var(--muted);
-    font-size: 10pt;
+    font-size: 8.5pt;
     font-weight: 400;
-}
-
-.on .even span,
-.alert .even span {
-    color: inherit;
 }
 
 .cron {
@@ -630,17 +647,20 @@ input[type=number] {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 42px;
+    height: 36px;
     min-width: 64px;
-    border-radius: 21px;
-    font-size: 24px !important;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface) !important;
+    font-size: 20px !important;
     line-height: 1;
     transition: background-color .2s, transform .1s;
 }
 
 #nOpen:hover,
 #mOpen:hover {
-    background: var(--surface-2) !important;
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 #nOpen:active,
@@ -656,7 +676,8 @@ input[type=number] {
     z-index: 20;
     top: 0;
     left: -280px;
-    background: #111827e6;
+    background: #0a1118f2;
+    border-right: 1px solid #22333f;
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     backdrop-filter: blur(18px) saturate(160%);
     transition: .5s cubic-bezier(.2, .8, .2, 1);
@@ -666,7 +687,7 @@ input[type=number] {
     align-items: center;
     cursor: pointer;
     justify-content: center;
-    color: #f3f4f6;
+    color: #e8f1f7;
 }
 
 .menueItem {
@@ -679,19 +700,20 @@ input[type=number] {
 }
 
 .serverUnit {
-    color: #8b93a7;
+    color: #3ddcc8;
 }
 
 .numberUnit {
     padding-left: 6px;
     font-size: 11px;
-    color: #8b93a7;
+    color: #8195a6;
     font-weight: 500;
     vertical-align: middle;
 }
 
 #menueList .menueItem:hover {
-    background: #ffffff14;
+    background: #3ddcc81a;
+    color: #3ddcc8;
 }
 
 .nc {
@@ -699,25 +721,25 @@ input[type=number] {
 }
 
 .sidenav[style*="left: 0"] {
-    box-shadow: 8px 0 30px #0000004d;
+    box-shadow: 8px 0 30px #00000066;
 }
 
 .sideNbtn {
     position: absolute;
     bottom: 2%;
     font-size: 26px;
-    color: #9ca3af;
+    color: #8195a6;
     display: flex;
     align-items: center;
     justify-content: center;
     height: 44px;
-    border-radius: 22px;
+    border-radius: 4px;
     transition: color .2s, background-color .2s;
 }
 
 .sideNbtn:hover {
-    color: #fff;
-    background: #ffffff14;
+    color: #3ddcc8;
+    background: #3ddcc81a;
 }
 
 #openSys {
@@ -748,13 +770,14 @@ input[type=number] {
 
 #menueList div {
     padding: 4px 6px;
-    font-size: 20px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.02em;
 }
 
 #sysInfo {
-    background: #ffffff12;
-    color: #f3f4f6;
+    background: #101a24;
+    color: #e8f1f7;
     transition: .5s;
     border-radius: var(--radius);
     width: 240px;
@@ -782,7 +805,9 @@ input[type=number] {
     text-align: end;
     width: 38%;
     padding-right: 8px;
-    color: #9ca3af;
+    color: #8195a6;
+    text-transform: uppercase;
+    letter-spacing: .04em;
 }
 
 .menueWrap {
@@ -854,31 +879,31 @@ input[type=number] {
 
 @media (prefers-color-scheme:dark) {
     :root {
-        --bg: #000;
-        --surface: #1c1d21;
-        --surface-2: #2a2c31;
-        --track: #26282d;
-        --fill: #2b4a7a;
-        --text: #e6e8ec;
-        --muted: #9096a3;
-        --accent: #3a74d8;
-        --accent-2: #b8384a;
-        --on-accent: #fff;
-        --border: #ffffff0d;
-        --shadow: 0 1px 2px #0009;
-        --bar: #000000b3;
-        --shadow-h: 0 0 0 1px #ffffff26;
-        --thumb-a: #c4475a;
-        --thumb-b: #4a83e0;
+        --ground: #070c12;
+        --surface: #101a24;
+        --surface-2: #16232e;
+        --track: #16232e;
+        --fill: #1d5052;
+        --text: #e8f1f7;
+        --muted: #8195a6;
+        --accent: #3ddcc8;
+        --accent-2: #ff5470;
+        --warm: #ff9b3d;
+        --on-accent: #07131a;
+        --border: #22333f;
+        --grid: #ffffff06;
+        --bar: #070c12d9;
+        --thumb-a: #ff9b3d;
+        --thumb-b: #3ddcc8;
         color-scheme: dark;
     }
 
     body {
-        background: #000;
+        background: transparent;
     }
 
     iframe {
-        background: #000;
+        background: #070c12;
     }
 
     .npS,
@@ -891,5 +916,4 @@ input[type=number] {
     .valueBig {
         background: none
     }
-
 }
