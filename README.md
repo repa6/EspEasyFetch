@@ -55,7 +55,7 @@ There are 3 possible categories:
 
 ## Installing Fetch:
 
-1. Download the [fetch.html.gz](https://github.com/chromoxdor/EasyFetch/raw/refs/heads/main/fetch.html.gz) file to your computer. Alternatively, you can rename it to index.htm.gz to replace the main page.
+1. Download the [fetch.htm.gz](https://github.com/repa6/EspEasyFetch/raw/refs/heads/main/fetch.htm.gz) file to your computer. Alternatively, you can rename it to index.htm.gz to replace the main page.
 
 2. Open your browser and navigate to http://<ESP_DEVICE_IP>. Replace <ESP_DEVICE_IP> with your device’s Local IP Address.
 
@@ -65,13 +65,13 @@ There are 3 possible categories:
 
 5. Click the „Upload“ button.
 
-6. Click the „Browse…“ button and select the fetch.html file.
+6. Click the „Browse…“ button and select the fetch.htm.gz file.
 
 7. Click the „Upload“ button again.
 
-Now, open your browser and view the new dashboard at http://<ESP_DEVICE_IP>/fetch.html.gz. You should now see all the ESPEasy device tasks and states.
+Now, open your browser and view the new dashboard at http://<ESP_DEVICE_IP>/fetch.htm.gz. You should now see all the ESPEasy device tasks and states.
 
-(Note: If you have multiple ESPEasy devices in a network, you’ll need only one device with the fetch.html.gz file as the primary device when all devices communicate via the p2p controller. ESPEasy P2P Networking must be added in /Controllers. For more information, see https://espeasy.readthedocs.io/en/latest/Controller/C013.html?highlight=p2p.)
+(Note: If you have multiple ESPEasy devices in a network, you’ll need only one device with the fetch.htm.gz file as the primary device when all devices communicate via the p2p controller. ESPEasy P2P Networking must be added in /Controllers. For more information, see https://espeasy.readthedocs.io/en/latest/Controller/C013.html?highlight=p2p.)
 
 
 ### Display options:
