@@ -619,6 +619,114 @@ input[type=number] {
     font-weight: 400;
 }
 
+/* trend arrow beside a value that changed */
+.trend {
+    font-size: 7pt !important;
+    font-weight: 400 !important;
+    letter-spacing: 0;
+    padding-left: 3px;
+}
+
+.trend.up {
+    color: var(--accent) !important;
+}
+
+.trend.down {
+    color: var(--accent-2) !important;
+}
+
+.valuesBig .trend {
+    float: right;
+}
+
+/* in a tile's rows the arrow hangs into the tile's right padding, so it
+   takes no width from the label and values stay aligned */
+.even {
+    position: relative;
+}
+
+.even .trend {
+    position: absolute;
+    left: 100%;
+    padding-left: 1px;
+}
+
+.on .trend,
+.alert .trend,
+.sensorset[style*=background] .trend,
+.bigNumWrap[style*=background] .trend {
+    color: inherit !important;
+}
+
+/* history chart behind the numbers */
+.row,
+.bigNumWrap {
+    position: relative;
+    isolation: isolate;
+}
+
+.hist {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    z-index: -1;
+    pointer-events: none;
+    color: var(--accent);
+}
+
+.row .hist {
+    top: 1px;
+    height: calc(100% - 2px);
+}
+
+.bigNumWrap .hist {
+    bottom: 0;
+    height: 55%;
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.histA {
+    fill: currentColor;
+    opacity: .12;
+}
+
+.histL {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.25px;
+    opacity: .45;
+}
+
+.row .histA {
+    opacity: .07;
+}
+
+.row .histL {
+    opacity: .3;
+}
+
+.on .hist,
+.alert .hist,
+.sensorset[style*=background] .hist,
+.bigNumWrap[style*=background] .hist {
+    color: inherit;
+}
+
+/* a grid with value tiles uses rows that fit three values; tiles with four
+   or more take two rows, and the values spread over the tile's height */
+#sensorList.valTiles {
+    grid-auto-rows: minmax(95px, auto);
+}
+
+#sensorList .tall {
+    grid-row: span 2;
+}
+
+#sensorList .sensorset>.row,
+#sensorList .sensorset>.cron {
+    flex-grow: 1;
+}
+
 .cron {
     padding-bottom: 1pt;
     text-align: end
@@ -803,11 +911,20 @@ input[type=number] {
 
 .syspair div:nth-child(1) {
     text-align: end;
-    width: 38%;
+    flex: 0 0 90px;
     padding-right: 8px;
     color: #8195a6;
     text-transform: uppercase;
-    letter-spacing: .04em;
+    letter-spacing: .02em;
+    white-space: nowrap;
+}
+
+.syspair div:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .menueWrap {
