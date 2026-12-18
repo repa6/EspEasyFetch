@@ -712,6 +712,21 @@ input[type=number] {
     color: inherit;
 }
 
+/* a grid with value tiles uses rows that fit three values; tiles with four
+   or more take two rows, and the values spread over the tile's height */
+#sensorList.valTiles {
+    grid-auto-rows: minmax(95px, auto);
+}
+
+#sensorList .tall {
+    grid-row: span 2;
+}
+
+#sensorList .sensorset>.row,
+#sensorList .sensorset>.cron {
+    flex-grow: 1;
+}
+
 .cron {
     padding-bottom: 1pt;
     text-align: end

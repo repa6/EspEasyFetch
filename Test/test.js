@@ -830,9 +830,20 @@ function changeCss() {
         }
     });
 
+    // tiles with 4 or more values are two rows high; the others spread their values over one row.
+    // Count grid cells (a tall tile takes two) so the extra tiles below still complete the grid.
+    let cells = 0, anyVals = false;
+    for (const tile of sList.children) {
+        const n = tile.querySelectorAll('.row, .cron').length;
+        if (n) anyVals = true;
+        tile.classList.toggle('tall', n >= 4);
+        cells += n >= 4 ? 2 : 1;
+    }
+    sList.classList.toggle('valTiles', anyVals);
+
     //calculate and add extra tiles
-    if (numSet % coloumnSet != 0 && coloumnSet != 1) {
-        calcTile = coloumnSet - (numSet - coloumnSet * Math.floor(numSet / coloumnSet));
+    if (cells % coloumnSet != 0 && coloumnSet != 1) {
+        calcTile = coloumnSet - (cells % coloumnSet);
         for (let i = 1; i <= calcTile; i++) {
             sList.innerHTML += '<div order="0" class="sensorset"></div>'
         }
