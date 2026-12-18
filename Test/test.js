@@ -17,6 +17,8 @@ var unitNr;                          // Unit number of choosen node
 var unitNr1;                         // Primary unit number
 var oldsubnet = null;
 var trendMem = {};                   // Last shown value and direction of every tile value, for the trend arrows
+var histMem = null;                  // Recent history of every tile value, for the charts behind the numbers (kept in localStorage)
+var histSaved = 0;                   // When histMem was last written to localStorage
 
 // Navigation and interaction variables
 var navOpen;                         // Flag to check if sidenav is open
@@ -350,6 +352,8 @@ async function fetchJson(vFj) {
                         else { num2Value = Value; }
                         // arrow showing which way the value last moved (compared as displayed, so noise below its decimals is ignored)
                         let trend = typeof Value == 'number' ? trendArrow(`${unitNr}|${efcID}`, num2Value) : "";
+                        // faint history chart drawn behind the value
+                        let hist = typeof Value == 'number' ? histSvg(histAdd(`${unitNr}|${efcID}`, parseFloat(num2Value))) : "";
 
                         if (selectedTaskVal?.["noV"] === 1) {
                             itemName = "";
@@ -555,7 +559,7 @@ async function fetchJson(vFj) {
                                     html3 += `${htmlBig1}</div><div class="valueBig"></span></div></div>`;
                                 }
                                 else {
-                                    html3 += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
+                                    html3 += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div>${hist}</div>`;
                                 }
                             }
                         }
@@ -565,7 +569,7 @@ async function fetchJson(vFj) {
                             if (isHidden) {
                                 htmlBigS += `${htmlBig1}</div><div class="valueBig"></div></div>`;
                             } else {
-                                htmlBigS += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
+                                htmlBigS += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div>${hist}</div>`;
                             }
 
                         }
@@ -597,7 +601,7 @@ async function fetchJson(vFj) {
                                             </div>`;
                                     } else {
                                         html1 += `
-                                            <div id="${efcID}" class="row">
+                                            <div id="${efcID}" class="row">${hist}
                                                 <div class="odd">${itemNameChanged}</div>
                                                 <div class="even">${num2Value}${kindNP}${trend}</div>
                                             </div>`;
@@ -662,6 +666,7 @@ async function fetchJson(vFj) {
     html2 = "";
 
     document.getElementById('bigNumber').innerHTML = html3;
+    histSave();
 
     //Things that only need to run once
     if (firstRun) {
@@ -1604,6 +1609,67 @@ function trendArrow(key, value) {
     return t.d > 0
         ? `<span class="trend up" title="rising">&#9650;&#xFE0E;</span>`
         : `<span class="trend down" title="falling">&#9660;&#xFE0E;</span>`;
+}
+
+// History behind the numbers: one point per HIST_STEP ms (the latest reading replaces the
+// current step's), HIST_MAX steps per value, kept in localStorage so a reload keeps the chart.
+const HIST_STEP = 30000;
+const HIST_MAX = 240; // 2 hours
+function histLoad() {
+    if (histMem) return;
+    try { histMem = JSON.parse(localStorage.getItem("efcHist")) || {}; } catch (e) { histMem = {}; }
+    if (typeof histMem !== "object" || Array.isArray(histMem)) histMem = {};
+}
+function histAdd(key, v) {
+    if (!isFinite(v)) return null;
+    histLoad();
+    const step = Math.floor(Date.now() / HIST_STEP);
+    let h = histMem[key];
+    if (!Array.isArray(h)) h = histMem[key] = [];
+    const last = h[h.length - 1];
+    if (last && last[0] === step) last[1] = v;
+    else h.push([step, v]);
+    while (h.length && (h[0][0] <= step - HIST_MAX || h.length > HIST_MAX)) h.shift();
+    return h;
+}
+function histSave() {
+    const now = Date.now();
+    if (!histMem || now - histSaved < HIST_STEP) return;
+    histSaved = now;
+    const oldest = Math.floor(now / HIST_STEP) - HIST_MAX;
+    for (const k in histMem) {
+        const h = histMem[k];
+        if (!Array.isArray(h) || !h.length || h[h.length - 1][0] <= oldest) delete histMem[k];
+    }
+    try { localStorage.setItem("efcHist", JSON.stringify(histMem)); } catch (e) { }
+}
+// Area chart of a value's history as an inline SVG, stretched over the time it covers;
+// a gap of more than two steps (page closed) breaks the line.
+function histSvg(h) {
+    if (!h || h.length < 2) return "";
+    const t0 = h[0][0], span = h[h.length - 1][0] - t0;
+    if (span <= 0) return "";
+    let lo = Infinity, hi = -Infinity;
+    for (const [, v] of h) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    const range = hi - lo;
+    const x = t => ((t - t0) / span * 100).toFixed(2);
+    const y = v => (range ? 92 - (v - lo) / range * 80 : 60).toFixed(2);
+    let area = "", line = "", seg = [];
+    const flush = () => {
+        if (seg.length > 1) {
+            const pts = seg.map(([t, v]) => `${x(t)},${y(v)}`).join(" L");
+            line += `M${pts}`;
+            area += `M${x(seg[0][0])},100 L${pts} L${x(seg[seg.length - 1][0])},100Z`;
+        }
+        seg = [];
+    };
+    for (let i = 0; i < h.length; i++) {
+        if (i && h[i][0] - h[i - 1][0] > 2) flush();
+        seg.push(h[i]);
+    }
+    flush();
+    if (!line) return "";
+    return `<svg class="hist" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="histA" d="${area}"/><path class="histL" d="${line}" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 function minutesToDhm(min) {
