@@ -16,6 +16,7 @@ var unitName = "";                   // Name of the unit
 var unitNr;                          // Unit number of choosen node
 var unitNr1;                         // Primary unit number
 var oldsubnet = null;
+var trendMem = {};                   // Last shown value and direction of every tile value, for the trend arrows
 
 // Navigation and interaction variables
 var navOpen;                         // Flag to check if sidenav is open
@@ -206,16 +207,17 @@ async function fetchJson(vFj) {
         { label: 'Sysinfo of', value: unitName },
         { label: 'Local Time', value: sysInfo['Local Time'] },
         { label: 'Uptime', value: minutesToDhm(sysInfo['Uptime']) },
-        { label: 'Load', value: `${sysInfo['Load']}%` },
+        { label: 'Load', value: `${sysInfo['Load']}%`, trend: sysInfo['Load'] },
         sysInfo['Internal Temperature'] && {
             label: 'Temp',
             value: `${sysInfo['Internal Temperature']}°C`,
-            style: `color: ${sysInfo['Internal Temperature'] > 55 ? 'red' : 'inherit'};`
+            style: `color: ${sysInfo['Internal Temperature'] > 55 ? 'red' : 'inherit'};`,
+            trend: sysInfo['Internal Temperature']
         },
-        { label: 'Free Ram', value: sysInfo['Free RAM'] },
-        { label: 'Free Stack', value: sysInfo['Free Stack'] },
+        { label: 'Free Ram', value: sysInfo['Free RAM'], trend: sysInfo['Free RAM'] },
+        { label: 'Free Stack', value: sysInfo['Free Stack'], trend: sysInfo['Free Stack'] },
         { label: 'IP Address', value: nodeIP },
-        ...(rssi != null ? [{ label: 'RSSI', value: `${rssi} dBm` }] : []),
+        ...(rssi != null ? [{ label: 'RSSI', value: `${rssi} dBm`, trend: rssi }] : []),
         { label: 'Build', value: sysInfo['Build'] },
         { label: 'Eco Mode', value: sysInfo['CPU Eco Mode'] === "true" ? 'on' : 'off' }
     ].filter(Boolean);
@@ -223,7 +225,7 @@ async function fetchJson(vFj) {
     let syshtml = sysPairs.map(pair => `
                 <div class="syspair">
                     <div>${pair.label}:</div>
-                    <div style="${pair.style || ''}">${pair.value}</div>
+                    <div style="${pair.style || ''}">${pair.value}${pair.trend != null ? trendArrow(`${nodeNr}|sys:${pair.label}`, pair.trend) : ''}</div>
                 </div>
             `).join('');
 
@@ -346,6 +348,8 @@ async function fetchJson(vFj) {
                             num2Value = Value.toFixed(NrDecimals);
                         }
                         else { num2Value = Value; }
+                        // arrow showing which way the value last moved (compared as displayed, so noise below its decimals is ignored)
+                        let trend = typeof Value == 'number' ? trendArrow(`${unitNr}|${efcID}`, num2Value) : "";
 
                         if (selectedTaskVal?.["noV"] === 1) {
                             itemName = "";
@@ -551,7 +555,7 @@ async function fetchJson(vFj) {
                                     html3 += `${htmlBig1}</div><div class="valueBig"></span></div></div>`;
                                 }
                                 else {
-                                    html3 += `${htmlBig1}${itemNameChanged}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
+                                    html3 += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
                                 }
                             }
                         }
@@ -561,7 +565,7 @@ async function fetchJson(vFj) {
                             if (isHidden) {
                                 htmlBigS += `${htmlBig1}</div><div class="valueBig"></div></div>`;
                             } else {
-                                htmlBigS += `${htmlBig1}${itemNameChanged}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
+                                htmlBigS += `${htmlBig1}${itemNameChanged}${trend}</div><div class="valueBig">${num2Value}${kindNP}</div></div>`;
                             }
 
                         }
@@ -595,7 +599,7 @@ async function fetchJson(vFj) {
                                         html1 += `
                                             <div id="${efcID}" class="row">
                                                 <div class="odd">${itemNameChanged}</div>
-                                                <div class="even">${num2Value}${kindNP}</div>
+                                                <div class="even">${num2Value}${kindNP}${trend}</div>
                                             </div>`;
                                     }
                                 }
@@ -1577,6 +1581,31 @@ function longPressB() {
 //##############################################################################################################
 //      HELPER
 //##############################################################################################################
+// Returns an arrow for a value that changed: up or down, matching the direction of its last change.
+// The first reading shows none, and the arrow goes away after TREND_HOLD ms without a change.
+const TREND_HOLD = 600000;
+function trendArrow(key, value) {
+    const v = parseFloat(value);
+    if (!isFinite(v)) return "";
+    const now = Date.now();
+    const t = trendMem[key];
+    if (!t) {
+        trendMem[key] = { v, d: 0, ts: now };
+        return "";
+    }
+    if (v !== t.v) {
+        t.d = v > t.v ? 1 : -1;
+        t.v = v;
+        t.ts = now;
+    } else if (t.d && now - t.ts > TREND_HOLD) {
+        t.d = 0;
+    }
+    if (!t.d) return "";
+    return t.d > 0
+        ? `<span class="trend up" title="rising">&#9650;&#xFE0E;</span>`
+        : `<span class="trend down" title="falling">&#9660;&#xFE0E;</span>`;
+}
+
 function minutesToDhm(min) {
     const f = (v, u) => v ? `${v} ${u}${v - 1 ? 's' : ''} ` : '';
     return f((min / 1440) | 0, 'day') + f((min % 1440 / 60) | 0, 'hour') + f(min % 60, 'minute');

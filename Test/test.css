@@ -619,6 +619,45 @@ input[type=number] {
     font-weight: 400;
 }
 
+/* trend arrow beside a value that changed */
+.trend {
+    font-size: 7pt !important;
+    font-weight: 400 !important;
+    letter-spacing: 0;
+    padding-left: 3px;
+}
+
+.trend.up {
+    color: var(--accent) !important;
+}
+
+.trend.down {
+    color: var(--accent-2) !important;
+}
+
+.valuesBig .trend {
+    float: right;
+}
+
+/* in a tile's rows the arrow hangs into the tile's right padding, so it
+   takes no width from the label and values stay aligned */
+.even {
+    position: relative;
+}
+
+.even .trend {
+    position: absolute;
+    left: 100%;
+    padding-left: 1px;
+}
+
+.on .trend,
+.alert .trend,
+.sensorset[style*=background] .trend,
+.bigNumWrap[style*=background] .trend {
+    color: inherit !important;
+}
+
 .cron {
     padding-bottom: 1pt;
     text-align: end
@@ -803,11 +842,20 @@ input[type=number] {
 
 .syspair div:nth-child(1) {
     text-align: end;
-    width: 38%;
+    flex: 0 0 90px;
     padding-right: 8px;
     color: #8195a6;
     text-transform: uppercase;
-    letter-spacing: .04em;
+    letter-spacing: .02em;
+    white-space: nowrap;
+}
+
+.syspair div:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .menueWrap {
