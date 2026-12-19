@@ -71,6 +71,8 @@ There are 3 possible categories:
 
 Now, open your browser and view the new dashboard at http://<ESP_DEVICE_IP>/fetch.htm.gz. You should now see all the ESPEasy device tasks and states.
 
+Optional: to open the dashboard at a shorter address, also upload [fetch.esp](https://github.com/repa6/EspEasyFetch/raw/refs/heads/main/fetch.esp) the same way and open http://<ESP_DEVICE_IP>/fetch.esp. It loads fetch.htm.gz from the ESP and shows the dashboard in its place, so fetch.htm.gz must be uploaded too. It needs an ESPEasy build that serves custom .esp pages (most builds do).
+
 (Note: If you have multiple ESPEasy devices in a network, you’ll need only one device with the fetch.htm.gz file as the primary device when all devices communicate via the p2p controller. ESPEasy P2P Networking must be added in /Controllers. For more information, see https://espeasy.readthedocs.io/en/latest/Controller/C013.html?highlight=p2p.)
 
 
