@@ -1774,12 +1774,14 @@ window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", upd
 
 // ----------------------------------------------------------------------------------------------------------------
 
+// True only when this dashboard is open inside the dashboard's own side frame
+// (e.g. index.htm.gz opened from ESPEasy's menu there); fetchJson then shows /tools instead.
+// Any other iframe, such as a wrapper page or a home-automation panel, shows the dashboard.
 let inIframe = false;
 try {
-    inIframe = window.self !== window.top;
+    inIframe = window.self !== window.top && !!window.parent.document.getElementById('framie');
 } catch (e) {
-    // Access denied — must be in a cross-origin iframe
-    inIframe = true;
+    // Cross-origin parent: it can't be the dashboard, so show it
 }
 
 

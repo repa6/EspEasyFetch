@@ -11,7 +11,8 @@
 <script>
 /* Wrapper for EasyFetch: loads the gzipped dashboard from the ESP's file system
    and shows it in place of this page, so /fetch.esp opens the dashboard.
-   An iframe can't be used: the dashboard leaves any frame it is shown in.
+   It works without an iframe, so it also runs older copies of fetch.htm.gz,
+   which leave any frame they are shown in.
    ESPEasy runs every line of a .esp file through its template parser, so this
    file avoids percent signs and square brackets. */
 (function () {
