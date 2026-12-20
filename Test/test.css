@@ -727,6 +727,27 @@ input[type=number] {
     flex-grow: 1;
 }
 
+/* OpenTherm on/off values */
+.even.otOn {
+    color: var(--accent);
+}
+
+.even.otAlert {
+    color: var(--accent-2);
+}
+
+.even.otOff {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.on .even.otOn,
+.on .even.otOff,
+.sensorset[style*=background] .even.otOn,
+.sensorset[style*=background] .even.otOff {
+    color: inherit;
+}
+
 .cron {
     padding-bottom: 1pt;
     text-align: end

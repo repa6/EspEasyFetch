@@ -295,7 +295,9 @@ async function fetchJson(vFj) {
                     let firstBigVal = true;
 
                     //----------------------------------------------------------------------------------------------   TaskValues 
-                    for (const item of sensor.TaskValues) {
+                    // a task named OpenTherm shows every boiler value, in a fixed order and with its own formatting
+                    const isOT = /^opentherm$/i.test(TaskName);
+                    for (const item of (isOT ? otSort(sensor.TaskValues) : sensor.TaskValues)) {
 
                         var { ValueNumber, Value, Name, NrDecimals, UoM } = item;
 
@@ -350,10 +352,16 @@ async function fetchJson(vFj) {
                             num2Value = Value.toFixed(NrDecimals);
                         }
                         else { num2Value = Value; }
+                        const otV = isOT ? otFormat(Name, Value) : null;
+                        if (otV) {
+                            num2Value = otV.text;
+                            kindNP = otV.unit ? `<span style="background:none;padding-left: 2px;">${otV.unit}</span>` : "";
+                        }
+                        const numV = otV ? otV.num : (typeof Value == 'number' ? parseFloat(num2Value) : NaN);
                         // arrow showing which way the value last moved (compared as displayed, so noise below its decimals is ignored)
-                        let trend = typeof Value == 'number' ? trendArrow(`${unitNr}|${efcID}`, num2Value) : "";
+                        let trend = isFinite(numV) && !otV?.flag ? trendArrow(`${unitNr}|${efcID}`, num2Value) : "";
                         // faint history chart drawn behind the value
-                        let hist = typeof Value == 'number' ? histSvg(histAdd(`${unitNr}|${efcID}`, parseFloat(num2Value))) : "";
+                        let hist = isFinite(numV) ? histSvg(histAdd(`${unitNr}|${efcID}`, numV)) : "";
 
                         if (selectedTaskVal?.["noV"] === 1) {
                             itemName = "";
@@ -362,6 +370,7 @@ async function fetchJson(vFj) {
                             itemName = Name.toString();
                         }
                         itemNameChanged = changeNN(itemName);
+                        if (otV && itemName) itemNameChanged = otV.label;
 
                         //empty button State
                         bS = "";
@@ -603,7 +612,7 @@ async function fetchJson(vFj) {
                                         html1 += `
                                             <div id="${efcID}" class="row">${hist}
                                                 <div class="odd">${itemNameChanged}</div>
-                                                <div class="even">${num2Value}${kindNP}${trend}</div>
+                                                <div class="even ${otV?.cls || ''}">${num2Value}${kindNP}${trend}</div>
                                             </div>`;
                                     }
                                 }
@@ -832,18 +841,30 @@ function changeCss() {
 
     // tiles with 4 or more values are two rows high; the others spread their values over one row.
     // Count grid cells (a tall tile takes two) so the extra tiles below still complete the grid.
-    let cells = 0, anyVals = false;
+    // A tile with many values (OpenTherm) takes as many rows as it needs at ~21px per value.
+    // The extra tiles below fill every cell the tall tiles leave empty, found by placing the tiles
+    // (in their display order) the way the grid does: row by row, skipping occupied cells.
+    sList.innerHTML = orderFunction(sList.innerHTML);
+    let anyVals = false, cells = 0, rows = 0, r = 0, col = 0;
+    const taken = new Set();
     for (const tile of sList.children) {
         const n = tile.querySelectorAll('.row, .cron').length;
         if (n) anyVals = true;
+        const span = n < 4 ? 1 : Math.max(2, Math.ceil((34 + n * 21) / 104));
         tile.classList.toggle('tall', n >= 4);
-        cells += n >= 4 ? 2 : 1;
+        tile.style.gridRow = span > 2 ? `span ${span}` : "";
+        while (taken.has(`${r},${col}`)) { if (++col >= coloumnSet) { col = 0; r++; } }
+        for (let i = 0; i < span; i++) taken.add(`${r + i},${col}`);
+        rows = Math.max(rows, r + span);
+        cells += span;
+        if (++col >= coloumnSet) { col = 0; r++; }
     }
     sList.classList.toggle('valTiles', anyVals);
+    const emptyCells = rows * coloumnSet - cells;
 
     //calculate and add extra tiles
-    if (cells % coloumnSet != 0 && coloumnSet != 1) {
-        calcTile = coloumnSet - (cells % coloumnSet);
+    if (emptyCells > 0 && coloumnSet != 1) {
+        calcTile = emptyCells;
         for (let i = 1; i <= calcTile; i++) {
             sList.innerHTML += '<div order="0" class="sensorset"></div>'
         }
@@ -1620,6 +1641,37 @@ function trendArrow(key, value) {
     return t.d > 0
         ? `<span class="trend up" title="rising">&#9650;&#xFE0E;</span>`
         : `<span class="trend down" title="falling">&#9660;&#xFE0E;</span>`;
+}
+
+// OpenTherm boiler values (ESPEasy plugin P179), by value name: label, kind (unit, "flag", "fault" or
+// "hex") and decimals. The order here is the order in the tile.
+const OT_VALUES = {
+    online: ["Online", "flag"], flame: ["Flame", "flag"], flamereq: ["Flame req", "flag"],
+    chactive: ["CH active", "flag"], dhwactive: ["DHW active", "flag"], fault: ["Fault", "fault"],
+    tflow: ["Flow", "°C", 1], treturn: ["Return", "°C", 1], tset: ["CH set", "°C", 1], maxtset: ["CH max", "°C", 1],
+    tdhw: ["DHW", "°C", 1], tdhwset: ["DHW set", "°C", 1], toutside: ["Outside", "°C", 1],
+    modulation: ["Modulation", "%", 0], pressure: ["Pressure", "bar", 1], status: ["Status", "hex"]
+};
+const OT_ORDER = Object.keys(OT_VALUES);
+function otSort(values) {
+    const rank = item => {
+        const i = OT_ORDER.indexOf(String(item.Name).toLowerCase());
+        return i < 0 ? OT_ORDER.length : i;
+    };
+    return [...values].sort((a, b) => rank(a) - rank(b));
+}
+// Returns { label, text, unit, num (for trend and chart, NaN for none), flag, cls } or null for an unknown name.
+function otFormat(name, value) {
+    const d = OT_VALUES[String(name).toLowerCase()];
+    if (!d) return null;
+    const [label, kind, dec] = d;
+    const flag = kind === "flag" || kind === "fault" || kind === "hex";
+    const v = typeof value == "number" ? value : parseFloat(value);
+    if (!isFinite(v)) return { label, text: "&ndash;", unit: "", num: NaN, flag, cls: "otOff" };
+    if (kind === "flag") return { label, text: v ? "on" : "off", unit: "", num: v ? 1 : 0, flag, cls: v ? "otOn" : "otOff" };
+    if (kind === "fault") return { label, text: v ? "FAULT" : "ok", unit: "", num: v ? 1 : 0, flag, cls: v ? "otAlert" : "otOff" };
+    if (kind === "hex") return { label, text: "0x" + (v | 0).toString(16).toUpperCase().padStart(2, "0"), unit: "", num: NaN, flag, cls: "" };
+    return { label, text: v.toFixed(dec), unit: kind, num: v, flag, cls: "" };
 }
 
 // History behind the numbers: one point per HIST_STEP ms (the latest reading replaces the
