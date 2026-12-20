@@ -840,34 +840,54 @@ function changeCss() {
     });
 
     // tiles with 4 or more values are two rows high; the others spread their values over one row.
-    // Count grid cells (a tall tile takes two) so the extra tiles below still complete the grid.
     // A tile with many values (OpenTherm) takes as many rows as it needs at ~21px per value.
-    // The extra tiles below fill every cell the tall tiles leave empty, found by placing the tiles
-    // (in their display order) the way the grid does: row by row, skipping occupied cells.
+    // Tiles are spread over the columns so the tallest column is as short as possible: each tile
+    // goes into the shortest column, first in display order, and if placing the tallest tiles first
+    // gives fewer rows, that split is used instead. Inside a column tiles keep their display order,
+    // and columns are ordered by their first tile. Equal tiles end up in plain row-by-row order.
+    // Tiles get an explicit grid area, and extra tiles fill each column up to the tallest one.
     sList.innerHTML = orderFunction(sList.innerHTML);
-    let anyVals = false, cells = 0, rows = 0, r = 0, col = 0;
-    const taken = new Set();
-    for (const tile of sList.children) {
-        const n = tile.querySelectorAll('.row, .cron').length;
+    let anyVals = false;
+    const tiles = Array.from(sList.children, (el, i) => {
+        const n = el.querySelectorAll('.row, .cron').length;
         if (n) anyVals = true;
-        const span = n < 4 ? 1 : Math.max(2, Math.ceil((34 + n * 21) / 104));
-        tile.classList.toggle('tall', n >= 4);
-        tile.style.gridRow = span > 2 ? `span ${span}` : "";
-        while (taken.has(`${r},${col}`)) { if (++col >= coloumnSet) { col = 0; r++; } }
-        for (let i = 0; i < span; i++) taken.add(`${r + i},${col}`);
-        rows = Math.max(rows, r + span);
-        cells += span;
-        if (++col >= coloumnSet) { col = 0; r++; }
-    }
+        el.classList.toggle('tall', n >= 4);
+        return { el, i, span: n < 4 ? 1 : Math.max(2, Math.ceil((34 + n * 21) / 104)) };
+    });
+    const split = list => {
+        const cols = Array.from({ length: coloumnSet }, () => ({ h: 0, t: [] }));
+        for (const tile of list) {
+            const col = cols.reduce((m, c) => c.h < m.h ? c : m);
+            col.h += tile.span;
+            col.t.push(tile);
+        }
+        return cols;
+    };
+    let cols = split(tiles);
+    const byHeight = split([...tiles].sort((p, q) => q.span - p.span));
+    const tallest = cs => Math.max(...cs.map(c => c.h));
+    if (tallest(byHeight) < tallest(cols)) cols = byHeight;
+    cols.forEach(c => c.t.sort((p, q) => p.i - q.i));
+    cols.sort((p, q) => (p.t[0]?.i ?? Infinity) - (q.t[0]?.i ?? Infinity));
+    cols.forEach((c, ci) => {
+        let r = 1;
+        for (const tile of c.t) {
+            tile.el.style.gridRow = `${r} / span ${tile.span}`;
+            tile.el.style.gridColumn = `${ci + 1}`;
+            r += tile.span;
+        }
+    });
     sList.classList.toggle('valTiles', anyVals);
-    const emptyCells = rows * coloumnSet - cells;
+    const rows = tallest(cols);
+    const colH = cols.map(c => c.h);
 
     //calculate and add extra tiles
-    if (emptyCells > 0 && coloumnSet != 1) {
-        calcTile = emptyCells;
-        for (let i = 1; i <= calcTile; i++) {
-            sList.innerHTML += '<div order="0" class="sensorset"></div>'
-        }
+    if (coloumnSet != 1) {
+        colH.forEach((h, c) => {
+            for (let r = h; r < rows; r++) {
+                sList.innerHTML += `<div order="0" class="sensorset" style="grid-row:${r + 1};grid-column:${c + 1}"></div>`
+            }
+        });
     }
 
     // order child elements after all groups are equalized
