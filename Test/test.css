@@ -117,6 +117,50 @@ iframe {
     font-weight: 500;
 }
 
+/* heartbeat dot before the unit name: the name is redrawn on every successful
+   /json refresh, so the dot is new each time and its pulse plays once.
+   With no refresh for --hbS (3 refresh intervals) it fades to grey. */
+#unitId .hb {
+    flex: none;
+    pointer-events: none;
+    align-self: center;
+    position: relative;
+    width: 8px;
+    height: 8px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: hb .6s ease-out, hbStale .6s var(--hbS, 6s) forwards;
+}
+
+#unitId .hb::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    opacity: 0;
+    animation: hbRing .9s ease-out;
+}
+
+@keyframes hb {
+    30% { transform: scale(1.45); }
+}
+
+@keyframes hbRing {
+    0% { opacity: .8; transform: scale(1); }
+    100% { opacity: 0; transform: scale(3); }
+}
+
+@keyframes hbStale {
+    to { background: var(--muted); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #unitId .hb, #unitId .hb::after { animation: hbStale .6s var(--hbS, 6s) forwards; }
+    #unitId .hb::after { display: none; }
+}
+
 #allList {
     display: grid;
     transform: translate3d(0, 0, 0);

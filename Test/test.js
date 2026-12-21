@@ -705,7 +705,8 @@ async function fetchJson(vFj) {
 
     // Update unit display if there are no parameters
     if (!hasParams) {
-        document.getElementById("unitId").innerHTML = `${styleU}${unitName} <span class="numberUnit"> (${rssi})</span>`;
+        // heartbeat dot: rebuilt on every refresh so its pulse replays; greys out after 3 missed refreshes
+        document.getElementById("unitId").innerHTML = `<span class="hb" style="--hbS:${durationF * 3}ms"></span>${styleU}${unitName} <span class="numberUnit"> (${rssi})</span>`;
         document.getElementById("unitT").innerHTML = `${styleU}${unitName}`;
     }
     if (unitNr === unitNr1) myJson2 = myJson;
