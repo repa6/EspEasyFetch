@@ -119,7 +119,8 @@ iframe {
 
 /* heartbeat dot before the unit name: the name is redrawn on every successful
    /json refresh, so the dot is new each time and its pulse plays once.
-   With no refresh for --hbS (3 refresh intervals) it fades to grey. */
+   With no refresh for --hbS (3 refresh intervals) it fades to grey.
+   It pulses even with "reduce motion" on: the pulse is the point of it. */
 #unitId .hb {
     flex: none;
     pointer-events: none;
@@ -156,10 +157,6 @@ iframe {
     to { background: var(--muted); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    #unitId .hb, #unitId .hb::after { animation: hbStale .6s var(--hbS, 6s) forwards; }
-    #unitId .hb::after { display: none; }
-}
 
 #allList {
     display: grid;
