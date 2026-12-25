@@ -25,6 +25,10 @@
     --shadow: none;
     --bar: #e9eef2d9;
     --shadow-h: 0 0 0 1px var(--accent);
+    --ot1: #f47230;
+    --ot2: #257de0;
+    --ot3: #00b894;
+    --ot4: #d6409f;
     --radius: 4px;
     --radius-s: 4px;
     --thumb-a: #e07b1c;
@@ -794,6 +798,177 @@ input[type=number] {
     text-align: end
 }
 
+/* OpenTherm chart pop-up */
+#otPop {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: 96vw;
+    height: 94vh;
+    height: 94dvh;
+    max-width: none;
+    max-height: none;
+    padding: 10px 12px;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+#otPop[open] {
+    display: flex;
+    outline: none;
+}
+
+#otPop::backdrop {
+    background: #000000a6;
+}
+
+#otPop button {
+    color: inherit;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    cursor: pointer;
+}
+
+.otHead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+#otPop .otTime {
+    margin-left: auto;
+    padding: 0 4px;
+    border: 0;
+    font-size: 9pt;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+#otPop .otX {
+    width: 40px;
+    height: 36px;
+    font-size: 20px;
+    line-height: 1;
+}
+
+.otChips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.otChip,
+.otHex {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    font-size: 8.5pt;
+}
+
+.otChips b {
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.otChip[aria-pressed=false] {
+    opacity: .45;
+    text-decoration: line-through;
+}
+
+.otPlot {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+    touch-action: pan-y;
+    cursor: crosshair;
+}
+
+.otPlot svg {
+    display: block;
+}
+
+.otPlot text {
+    font-size: 8pt;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.otPlot tspan {
+    font-size: inherit;
+}
+
+.otPlot .otV,
+.otPlot tspan {
+    fill: var(--text);
+    font-weight: 700;
+}
+
+.otG {
+    stroke: var(--border);
+    stroke-width: 1px;
+    opacity: .6;
+}
+
+.otC {
+    stroke: var(--text);
+    stroke-width: 1px;
+    opacity: .6;
+}
+
+.otL {
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.otD {
+    stroke: var(--surface) !important;
+    stroke-width: 2px;
+}
+
+.ot0 { stroke: var(--muted); fill: var(--muted); }
+.ot1 { stroke: var(--ot1); fill: var(--ot1); }
+.ot2 { stroke: var(--ot2); fill: var(--ot2); }
+.ot3 { stroke: var(--ot3); fill: var(--ot3); }
+.ot4 { stroke: var(--ot4); fill: var(--ot4); }
+
+.otL {
+    fill: none;
+}
+
+.otA {
+    fill: var(--muted);
+    opacity: .15;
+}
+
+.otOffBar {
+    fill: var(--track);
+}
+
+.otOnBar {
+    fill: var(--accent);
+}
+
+.otBad {
+    fill: var(--accent-2);
+}
+
+.otNote {
+    position: absolute;
+    inset: 30% 10% auto;
+    text-align: center;
+    color: var(--muted);
+}
+
 /* bottom bar */
 #opener {
     height: 50px;
@@ -1074,6 +1249,8 @@ input[type=number] {
         --bar: #070c12d9;
         --thumb-a: #ff9b3d;
         --thumb-b: #3ddcc8;
+        --ot1: #e76624;
+        --ot2: #338ced;
         color-scheme: dark;
     }
 

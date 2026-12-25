@@ -19,6 +19,10 @@ var oldsubnet = null;
 var trendMem = {};                   // Last shown value and direction of every tile value, for the trend arrows
 var histMem = null;                  // Recent history of every tile value, for the charts behind the numbers (kept in localStorage)
 var histSaved = 0;                   // When histMem was last written to localStorage
+var otItems = [];                    // Values of the task named OpenTherm with their history, for its chart pop-up
+var otHide = {};                     // Lines switched off in the pop-up, by value name
+var otCur = null;                    // Time (history step) under the pop-up's cursor, null = live
+var otGeo = null;                    // Time scale of the pop-up's last drawing, to turn a pointer position into a step
 
 // Navigation and interaction variables
 var navOpen;                         // Flag to check if sidenav is open
@@ -241,6 +245,7 @@ async function fetchJson(vFj) {
     else {
 
         // -----------------------------------------------------------------------    Sensors
+        otItems = [];
         for (const sensor of myJson.Sensors) {
             //myJson.Sensors.forEach(sensor => {
 
@@ -362,6 +367,7 @@ async function fetchJson(vFj) {
                         let trend = isFinite(numV) && !otV?.flag ? trendArrow(`${unitNr}|${efcID}`, num2Value) : "";
                         // faint history chart drawn behind the value
                         let hist = isFinite(numV) ? histSvg(histAdd(`${unitNr}|${efcID}`, numV)) : "";
+                        if (isOT) otItems.push(otItem(Name, UoM, NrDecimals, `${unitNr}|${efcID}`, parseFloat(Value)));
 
                         if (selectedTaskVal?.["noV"] === 1) {
                             itemName = "";
@@ -598,7 +604,7 @@ async function fetchJson(vFj) {
                             }
                             else if (overrideSelection !== "bigVal" && !isHiddenT) {
                                 if (firstItem) {
-                                    html1 += `<div order="${orderA}" id="${efcID}A" class="${htS1}buttonClick('${sensorName}')" style="${tBG}">${htS2}`;
+                                    html1 += `<div order="${orderA}" id="${efcID}A" class="${isOT ? `sensorset clickables" onclick="otOpen()` : `${htS1}buttonClick('${sensorName}')`}" style="${tBG}">${htS2}`;
                                 }
 
                                 if (!isHidden || taskVal.includes("bigVS")) { // || taskVal.includes("chart")) {
@@ -676,6 +682,7 @@ async function fetchJson(vFj) {
 
     document.getElementById('bigNumber').innerHTML = html3;
     histSave();
+    otDraw();
 
     //Things that only need to run once
     if (firstRun) {
@@ -1754,6 +1761,225 @@ function histSvg(h) {
     flush();
     if (!line) return "";
     return `<svg class="hist" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="histA" d="${area}"/><path class="histL" d="${line}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+//##############################################################################################################
+//      OPENTHERM CHART POP-UP
+//##############################################################################################################
+// Temperature lines: the hue is the circuit (--otN), the dash tells a setpoint or limit from the measured value.
+const OT_LINES = {
+    tflow: [1], tset: [1, "7 4"], maxtset: [1, "1.5 5"], treturn: [2],
+    tdhw: [3], tdhwset: [3, "7 4"], toutside: [4]
+};
+// Other names in use for the plugin's values; they keep their own label.
+const OT_ALIAS = { tboiler: "tflow", tout: "toutside", ch: "flamereq" };
+// One value for the pop-up, with its history (kept while the boiler doesn't report it, "-" in /json).
+// A name that isn't known is sorted by what it looks like: a temperature by its unit or a leading T,
+// an on/off state when it has only ever been 0 or 1.
+function otItem(name, uom, dec, key, v) {
+    histLoad();
+    const oldest = Math.floor(Date.now() / HIST_STEP) - HIST_MAX;
+    const h = (histAdd(key, v) || histMem[key] || []).filter(e => e[0] > oldest);
+    const own = String(name).toLowerCase(), id = OT_ALIAS[own] || own, d = OT_VALUES[id];
+    const kind = d ? d[1]
+        : /°C/.test(uom) || /^t/.test(id) ? "°C"
+            : h.length && h.every(e => e[1] === 0 || e[1] === 1) ? "flag" : uom || "";
+    return { id, label: OT_VALUES[own] ? d[0] : changeNN(String(name)), kind, dec, h };
+}
+// The reading at a history step (the last one at most two steps older), or NaN.
+function otAt(item, step) {
+    for (let i = item.h.length - 1; i >= 0; i--) {
+        const [t, v] = item.h[i];
+        if (t <= step) return step - t > 2 ? NaN : v;
+    }
+    return NaN;
+}
+function otText(item, v) {
+    if (!isFinite(v)) return "–";
+    const f = otFormat(item.id, v);
+    if (f) return f.text + (f.unit ? " " + f.unit : "");
+    if (item.kind === "flag") return v ? "on" : "off";
+    return v.toFixed(item.dec > 9 ? 1 : item.dec ?? 1) + (item.kind ? " " + item.kind : "");
+}
+const otEsc = s => String(s).replace(/[&<>"]/g, m => `&#${m.charCodeAt(0)};`);
+const otClock = step => new Date(step * HIST_STEP).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+function otOpen() {
+    if (window.configMode) return;
+    let d = document.getElementById("otPop");
+    if (!d) {
+        d = document.createElement("dialog");
+        d.id = "otPop";
+        d.tabIndex = -1;
+        d.setAttribute("aria-label", "OpenTherm history");
+        d.innerHTML = `<div class="otHead"><b>OpenTherm</b><button class="otTime" title="Back to live values"></button><button class="otX" aria-label="Close">&times;&#xFE0E;</button></div><div class="otChips"></div><div class="otPlot"></div>`;
+        document.body.appendChild(d);
+        d.addEventListener("click", e => {
+            const chip = e.target.closest(".otChip");
+            if (e.target === d || e.target.closest(".otX")) return d.close();
+            if (chip) otHide[chip.dataset.id] = !otHide[chip.dataset.id];
+            else if (e.target.closest(".otTime")) otCur = null;
+            else return;
+            otDraw();
+        });
+        const plot = d.querySelector(".otPlot");
+        const point = e => {
+            if (!otGeo) return;
+            const { t0, t1, L, w } = otGeo;
+            const x = (e.clientX - plot.getBoundingClientRect().left - L) / w;
+            otCur = Math.round(t0 + Math.min(1, Math.max(0, x)) * (t1 - t0));
+            otDraw();
+        };
+        plot.addEventListener("pointerdown", point);
+        plot.addEventListener("pointermove", point);
+        // a mouse leaving the chart goes back to live; after a touch the cursor stays so it can be read
+        plot.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { otCur = null; otDraw(); } });
+        d.addEventListener("keydown", e => {
+            const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (!step || !otGeo) return;
+            otCur = Math.min(otGeo.t1, Math.max(otGeo.t0, (otCur ?? otGeo.t1) + step));
+            otDraw();
+        });
+        // keep the page's swipe and edge gestures from opening the side menu behind the pop-up
+        for (const type of ["touchstart", "touchend", "mousemove"]) d.addEventListener(type, e => e.stopPropagation());
+        window.addEventListener("resize", otDraw);
+    }
+    otCur = null;
+    d.showModal();
+    d.focus();
+    otDraw();
+}
+
+// Draws the pop-up: temperatures, one panel per other number, and a lane per on/off state, on one time axis.
+// Called on every refresh; does nothing while the pop-up is closed.
+function otDraw() {
+    const d = document.getElementById("otPop");
+    if (!d?.open) return;
+    if (!otItems.length) return d.close(); // another unit was chosen, or the task is gone
+    const now = Math.floor(Date.now() / HIST_STEP);
+    const plot = d.querySelector(".otPlot"), chips = d.querySelector(".otChips");
+    const rank = i => (OT_ORDER.indexOf(i.id) + 1) || 99;
+    otItems.sort((a, b) => rank(a) - rank(b)); // renamed values go where the original would be
+    const temps = otItems.filter(i => i.kind === "°C");
+    const flags = otItems.filter(i => i.kind === "flag" || i.kind === "fault");
+    const hexes = otItems.filter(i => i.kind === "hex");
+    const nums = otItems.filter(i => ![...temps, ...flags, ...hexes].includes(i));
+    const drawn = nums.filter(i => i.h.length).length; // a value without any reading only gets its title
+
+    // time range: everything recorded, but at least 10 minutes
+    const t1 = now, t0 = Math.min(t1 - 20, ...otItems.filter(i => i.h.length).map(i => i.h[0][0]));
+    if (otCur !== null && otCur < t0) otCur = t0;
+    const at = otCur ?? now;
+    const mins = Math.round((t1 - t0) / 2);
+    d.querySelector(".otTime").textContent = otCur === null
+        ? `last ${mins < 60 ? "" : Math.floor(mins / 60) + " h "}${mins % 60 ? mins % 60 + " min" : ""}` : `${otClock(at)} · back to live`;
+
+    // legend: built once per set of values, then only updated, so a refresh never eats a click
+    const style = i => OT_LINES[i.id] || [0, "3 3"];
+    const legend = [...temps, ...hexes], sig = legend.map(i => i.id).join();
+    if (chips.dataset.sig !== sig) {
+        chips.dataset.sig = sig;
+        chips.innerHTML = legend.map(i => {
+            const [hue, dash] = style(i);
+            return i.kind === "hex" ? `<span class="otHex">${otEsc(i.label)} <b></b></span>`
+                : `<button class="otChip" data-id="${otEsc(i.id)}"><svg width="22" height="8"><path d="M1,4H21" class="otL ot${hue}"${dash ? ` stroke-dasharray="${dash}"` : ""}/></svg>${otEsc(i.label)} <b></b></button>`;
+        }).join("");
+    }
+    legend.forEach((i, n) => {
+        const el = chips.children[n];
+        el.querySelector("b").textContent = otText(i, otAt(i, at));
+        if (i.kind !== "hex") el.setAttribute("aria-pressed", !otHide[i.id]);
+    });
+
+    // sizes
+    const W = plot.clientWidth, small = W < 560;
+    const L = small ? 70 : 92, R = small ? 56 : 64, w = W - L - R;
+    if (w < 40) return;
+    const lane = small ? 20 : 24, axis = 22, title = 20, gap = 12;
+    const lanes = flags.length * lane;
+    const minT = 150, minN = 46;
+    const fixed = axis + lanes + gap + nums.length * title + drawn * gap + 8;
+    const H = Math.max(plot.clientHeight, fixed + (temps.length ? minT : 0) + drawn * minN);
+    const free = H - fixed;
+    const nH = temps.length ? Math.max(minN, Math.min(free * .17, 130)) : drawn ? free / drawn : 0;
+    const tH = temps.length ? free - nH * drawn : 0;
+    otGeo = { t0, t1, L, w };
+    const X = t => L + (t - t0) / (t1 - t0) * w;
+    const f1 = n => n.toFixed(1);
+
+    let out = "", dots = "", y = 8;
+    // vertical grid and time labels
+    const minStep = [1, 2, 5, 10, 15, 30, 60].find(m => m * 2 / (t1 - t0) * w >= (small ? 58 : 84)) || 120;
+    for (let t = Math.ceil(t0 / 2 / minStep) * minStep * 2; t <= t1; t += minStep * 2) {
+        out += `<path class="otG" d="M${f1(X(t))},8V${H - axis}"/><text x="${f1(X(t))}" y="${H - 6}" text-anchor="middle">${otClock(t)}</text>`;
+    }
+
+    // one panel of lines with its own value scale
+    const panel = (items, h, range) => {
+        const vals = items.flatMap(i => i.h.map(e => e[1]));
+        let [lo, hi] = range || (vals.length ? [Math.min(...vals), Math.max(...vals)] : [0, 1]);
+        const least = items[0]?.kind === "°C" ? 4 : range ? 0 : .5;
+        if (hi - lo < least) { const mid = (hi + lo) / 2; lo = mid - least / 2; hi = mid + least / 2; }
+        const want = Math.max(1, Math.floor(h / 40)), raw = (hi - lo) / want, mag = 10 ** Math.floor(Math.log10(raw));
+        const step = [1, 2, 5, 10].find(m => m * mag >= raw * .999) * mag;
+        lo = Math.floor(lo / step + 1e-6) * step;
+        hi = Math.ceil(hi / step - 1e-6) * step;
+        const Y = v => y + h - (v - lo) / (hi - lo) * h;
+        for (let k = 0; k <= Math.round((hi - lo) / step); k++) {
+            const v = lo + k * step;
+            out += `<path class="otG" d="M${L},${f1(Y(v))}H${L + w}"/><text x="${L - 6}" y="${f1(Y(v) + 3)}" text-anchor="end">${+v.toFixed(2)}${items[0]?.kind === "°C" ? "°" : ""}</text>`;
+        }
+        const ends = [];
+        for (const i of items) {
+            const [hue, dash] = i.kind === "°C" ? style(i) : [0];
+            let line = "", area = "", seg = [];
+            const flush = () => {
+                if (!seg.length) return;
+                const pts = seg.map(([t, v]) => `${f1(X(t))},${f1(Y(v))}`).join("L");
+                line += `M${pts}h0`;
+                area += `M${f1(X(seg[0][0]))},${f1(y + h)}L${pts}V${f1(y + h)}Z`;
+                seg = [];
+            };
+            i.h.forEach((e, n) => { if (n && e[0] - i.h[n - 1][0] > 2) flush(); seg.push(e); });
+            flush();
+            if (i.kind !== "°C") out += `<path class="otA" d="${area}"/>`;
+            out += `<path class="otL ot${hue}"${dash ? ` stroke-dasharray="${dash}"` : ""} d="${line}"/>`;
+            const v = otAt(i, at), last = i.h[i.h.length - 1];
+            if (otCur !== null && isFinite(v)) dots += `<circle class="otD ot${hue}" cx="${f1(X(at))}" cy="${f1(Y(v))}" r="4"/>`;
+            if (i.kind === "°C" && last) ends.push([Y(last[1]), i.label]);
+        }
+        // names at the line ends, pushed apart where lines end close together
+        ends.sort((a, b) => a[0] - b[0]);
+        ends.forEach((e, n) => { if (n) e[0] = Math.max(e[0], ends[n - 1][0] + 12); });
+        for (let n = ends.length - 1, max = y + h; n >= 0; n--, max -= 12) ends[n][0] = Math.min(ends[n][0], max);
+        for (const [ey, label] of ends) out += `<text x="${L + w + 6}" y="${f1(ey + 3)}">${otEsc(label)}</text>`;
+        y += h + gap;
+    };
+    if (temps.length) panel(temps.filter(i => !otHide[i.id]), tH);
+    for (const i of nums) {
+        out += `<text class="otN" x="${L}" y="${y + 11}">${otEsc(i.label)} <tspan>${i.h.length ? otEsc(otText(i, otAt(i, at))) : "no data"}</tspan></text>`;
+        y += title;
+        if (i.h.length) panel([i], nH, i.kind === "%" ? [0, 100] : null);
+    }
+    for (const i of flags) {
+        const v = otAt(i, at), bar = lane - 8;
+        let on = "", known = "";
+        i.h.forEach(([t, val], n) => {
+            const next = i.h[n + 1]?.[0], end = next && next - t <= 2 ? next : Math.min(t + 1, t1);
+            const r = `M${f1(X(t))},${y + 4}H${f1(X(end))}v${bar}H${f1(X(t))}Z`;
+            known += r;
+            if (val) on += r;
+        });
+        out += `<path class="otOffBar" d="${known}"/><path class="${i.kind === "fault" ? "otBad" : "otOnBar"}" d="${on}"/>`
+            + `<text x="${L - 6}" y="${y + lane / 2 + 3}" text-anchor="end">${otEsc(i.label)}</text>`
+            + `<text class="otV" x="${L + w + 6}" y="${y + lane / 2 + 3}">${otText(i, v)}</text>`;
+        y += lane;
+    }
+    if (otCur !== null) out += `<path class="otC" d="M${f1(X(at))},8V${H - axis}"/>${dots}`;
+    const top = plot.scrollTop;
+    plot.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="OpenTherm history">${out}</svg>`
+        + (otItems.some(i => i.h.length > 1) ? "" : `<div class="otNote">Collecting history: one point every 30 seconds while this page is open</div>`);
+    plot.scrollTop = top;
 }
 
 function minutesToDhm(min) {
