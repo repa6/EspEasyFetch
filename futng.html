@@ -16,6 +16,7 @@
     --accent: #14b8a3;
     --accent-2: #e8405f;
     --above: #b4570a;
+    --off: #b9c6d0;
     --below: #1f6fc9;
     --on-accent: #07131a;
     --border: #c9d5de;
@@ -267,6 +268,35 @@ button.wait {
 .histA { fill: currentColor; opacity: .12; }
 .histL { fill: none; stroke: currentColor; stroke-width: 1.25px; opacity: .45; }
 
+/* timeline of what the rules decided */
+#log { grid-column: 1 / -1; }
+#log .head * { font-size: 8pt; }
+#code { color: var(--muted); font-weight: 600; }
+
+#bar {
+    position: relative;
+    height: 26px;
+    margin: 8px 0 3px;
+    overflow: hidden;
+    border-radius: 3px;
+    cursor: pointer;
+    /* no data: hatched */
+    background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 6px);
+}
+
+#bar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
+#bar .s3, #keys .s3 { background: var(--above); }
+#bar .s4, #keys .s4 { background: var(--accent); }
+#bar .s5, #keys .s5 { background: var(--accent-2); }
+#bar .pick { box-shadow: inset 0 0 0 2px var(--text); }
+#hours { position: relative; height: 13px; }
+#hours span { position: absolute; transform: translateX(-50%); font-size: 8pt; color: var(--muted); }
+#hours .end { right: 0; transform: none; }
+#why { margin-top: 5px; min-height: 2.8em; font-size: 10pt; line-height: 1.4; }
+#keys { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+#keys span { display: flex; align-items: center; gap: 5px; font-size: 8pt; color: var(--muted); }
+#keys i { width: 9px; height: 9px; border-radius: 2px; }
+
 .room { cursor: pointer; transition: transform .12s ease; }
 .room:active { transform: scale(.98); }
 .room:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -325,6 +355,7 @@ button.wait {
         --accent: #3ddcc8;
         --accent-2: #ff5470;
         --above: #ff9b3d;
+        --off: #2b3f4e;
         --below: #5aa9ff;
         --border: #22333f;
         --grid: #ffffff06;
@@ -354,6 +385,13 @@ button.wait {
         <svg class="dial" id="dial" viewBox="0 0 120 72" aria-hidden="true"></svg>
         <b id="mode">–</b>
     </div>
+    <div class="tile" id="log" hidden>
+        <div class="head"><div class="cap">Döntések, utolsó 3 óra</div><span id="code"></span></div>
+        <div id="bar" role="img"></div>
+        <div id="hours"></div>
+        <div id="why"></div>
+        <div id="keys"></div>
+    </div>
     <div id="note" role="status"></div>
 </main>
 <dialog id="thermo" aria-labelledby="tName">
@@ -366,11 +404,23 @@ button.wait {
 (function () {
     // What is shown, by ESPEasy task and value name:
     //   Data#Relay = heating on (above 0), Data#Mode = mode 1-5,
+    //   Data#State = which branch of the heating rule decided last (see STATES),
     //   RemT#T1.. = room temperatures, SetT#sT1.. = their set points.
     // A mode button sends the event RemoteTime=<mode>, which the rules handle.
     // The thermostat pop-up writes a set point with TaskValueSet, so SetT must be a Dummy task.
     const rooms = (window.futRooms || "T1,T2,T3,T4").split(",").map(s => s.trim());
     const MODES = ["Ki", "Ki", "Éjjel", "Be", "2 zóna", "15 perc"];
+    // The rules write these numbers to Data#State; "rooms" are T2 to T4 together
+    const STATES = {
+        1: "Ki van kapcsolva",
+        1.5: "Éjjeli mód: 6:00 és 17:40 között nem fűt",
+        2: "Nem fűt: a szobák átlaga elérte a célt",
+        2.5: "Nem fűt: a nappali és a szobák átlaga is elérte a célt",
+        3: "Fűt: a szobák átlaga a cél alatt van",
+        4: "Fűt: csak a nappali van a cél alatt",
+        5: "Fűt: 15 perces fűtés"
+    };
+    const KEYS = { 3: "fűt", 4: "csak nappali", 5: "15 perc" };
     const DIAL = ["#2b7de0", "#12b84a", "#f5c800", "#f57a1f", "#ee2f2f"];
     const POLL = 5000;              // ms between refreshes
     const TIMEOUT = 5500;           // ms before a request is given up
@@ -392,6 +442,7 @@ button.wait {
 
     const goals = {};               // { v, until } per room: a set point not yet confirmed by the ESP
     const seen = [];                // last reported { t, g } per room
+    let picked = null, pickTimer;   // minute tapped on the timeline
     let open = -1, sendTimer;       // room in the thermostat pop-up, and its delayed sending
 
     try { hist = JSON.parse(localStorage.getItem("futHist")) || {}; } catch (e) { }
@@ -481,6 +532,51 @@ button.wait {
             '"/><path class="histL" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
     }
 
+    // Timeline of Data#State over the last KEEP minutes. Like the charts it only knows
+    // the minutes when this page was open; the rest stays hatched.
+    function drawLog() {
+        const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
+        const runs = [];            // { v, a, b }: state v from minute a up to, not including, b
+        for (const [t, v] of hist.State || []) {
+            const last = runs[runs.length - 1];
+            const joined = last && t - last.b <= 1;
+            if (joined) last.b = t;
+            if (joined && last.v === v) last.b = t + 1; else runs.push({ v, a: t, b: t + 1 });
+        }
+        $("log").hidden = !runs.length;
+        if (!runs.length) return;
+        const pos = t => ((t - from) / KEEP * 100).toFixed(2);
+        const clock = t => new Date(t * STEP).toLocaleTimeString("hu", { hour: "2-digit", minute: "2-digit" });
+        const cur = runs[runs.length - 1];
+        const sel = picked === null ? null : runs.find(r => picked >= r.a && picked < r.b);
+        $("bar").innerHTML = runs.map(r => '<i class="s' + Math.floor(r.v) + (r === sel ? " pick" : "") +
+            '" style="left:' + pos(Math.max(r.a, from)) + "%;width:" + ((r.b - Math.max(r.a, from)) / KEEP * 100).toFixed(2) + '%"></i>').join("");
+        let hours = "";
+        for (let t = from; t <= now; t++) {
+            if (new Date(t * STEP).getMinutes() === 0 && t - from > KEEP * .05 && now - t > KEEP * .13) hours += '<span style="left:' + pos(t) + '%">' + clock(t) + "</span>";
+        }
+        $("hours").innerHTML = hours + '<span class="end">most</span>';
+        const name = v => STATES[v] || "Ismeretlen állapot";
+        const one = sel || cur, mins = cur.b - cur.a - 1;
+        const since = runs.length > 1 && runs[runs.length - 2].b === cur.a;     // whether its start was seen
+        const none = picked !== null && !sel;
+        const span = one === cur ? "" : clock(one.a) + (one.b - one.a > 1 ? "–" + clock(one.b) : "") + ": ";
+        $("why").textContent = none ? "Erről az időről nincs adat, mert az oldal nem volt nyitva."
+            : span + name(one.v) + (one === cur && mins > 0 ? (since ? " (" : " (legalább ") + mins + " perce)" : "");
+        $("code").textContent = none ? "" : one.v;
+        $("bar").setAttribute("aria-label", name(cur.v));
+        $("keys").innerHTML = Object.keys(KEYS).filter(k => runs.some(r => r.v === +k))
+            .map(k => '<span><i class="s' + k + '"></i>' + KEYS[k] + "</span>").join("");
+    }
+
+    $("bar").addEventListener("click", e => {
+        const b = $("bar").getBoundingClientRect();
+        picked = Math.floor(Date.now() / STEP) - KEEP + 1 + Math.floor((e.clientX - b.left) / b.width * KEEP);
+        drawLog();
+        clearTimeout(pickTimer);
+        pickTimer = setTimeout(() => { picked = null; drawLog(); }, 8000);
+    });
+
     // five arc segments, coloured up to the mode, and a needle on the last one
     function drawDial(mode) {
         const at = (deg, r) => { const a = deg * Math.PI / 180; return (60 - r * Math.cos(a)).toFixed(1) + " " + (62 - r * Math.sin(a)).toFixed(1); };
@@ -499,6 +595,10 @@ button.wait {
         const relay = value(sensors, "Data", "Relay").v;
         $("flame").classList.toggle("lit", relay > 0);
         $("heat").textContent = isNaN(relay) ? "–" : relay > 0 ? "Fűt" : "Nem fűt";
+
+        const state = value(sensors, "Data", "State").v;
+        if (!isNaN(state)) addHist("State", state);
+        drawLog();
 
         const mode = Math.round(value(sensors, "Data", "Mode").v);
         if (want && mode === want.mode) want = null;
