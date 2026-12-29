@@ -73,6 +73,8 @@ Now, open your browser and view the new dashboard at http://<ESP_DEVICE_IP>/fetc
 
 Optional: to open the dashboard at a shorter address, also upload [fetch.esp](https://github.com/repa6/EspEasyFetch/raw/refs/heads/main/fetch.esp) the same way and open http://<ESP_DEVICE_IP>/fetch.esp. It loads fetch.htm.gz from the ESP and shows the dashboard in its place, so fetch.htm.gz must be uploaded too. It needs an ESPEasy build that serves custom .esp pages (most builds do).
 
+**Heating page:** futng.esp and futng.htm.gz are a small Hungarian heating page in the same look (mode buttons, heating state, four room temperatures). Set the room names in futng.esp, upload both files and open http://<ESP_DEVICE_IP>/futng.esp. It expects the tasks Data (Relay, Mode), RemT (T1 to T4) and SetT (sT1 to sT4), and rules that handle the event RemoteTime=1 to 5. The source is futng.html; build it with `gzip -9 -n < futng.html > futng.htm.gz`.
+
 The dashboard can also be shown in an iframe, for example in another web page or a home-automation panel: point the iframe at http://<ESP_DEVICE_IP>/fetch.htm.gz.
 
 (Note: If you have multiple ESPEasy devices in a network, you’ll need only one device with the fetch.htm.gz file as the primary device when all devices communicate via the p2p controller. ESPEasy P2P Networking must be added in /Controllers. For more information, see https://espeasy.readthedocs.io/en/latest/Controller/C013.html?highlight=p2p.)

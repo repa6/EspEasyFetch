@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fűtés</title>
+<!-- Heating page, opened through futng.esp. futng.htm.gz is this file gzipped: gzip -9 -n < futng.html > futng.htm.gz
+     Colours and tile look come from Test/test.css. -->
+<style>
+:root {
+    --ground: #e9eef2;
+    --surface: #f8fbfc;
+    --surface-2: #dfe6ec;
+    --text: #0d1a24;
+    --muted: #5b6f80;
+    --accent: #14b8a3;
+    --accent-2: #e8405f;
+    --above: #b4570a;
+    --below: #1f6fc9;
+    --on-accent: #07131a;
+    --border: #c9d5de;
+    --grid: #0d1a240a;
+    --bar: #e9eef2d9;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: var(--mono);
+    font-size: 11pt;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html {
+    min-height: 100%;
+    background-color: var(--ground);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 32px 32px;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    padding: 48px 8px 16px;
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-font-smoothing: antialiased;
+}
+
+header {
+    position: fixed;
+    z-index: 1;
+    inset: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    background: var(--bar);
+    border-bottom: 1px solid var(--border);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    backdrop-filter: saturate(180%) blur(14px);
+}
+
+h1 {
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+#unit {
+    font-size: 9pt;
+    color: var(--muted);
+}
+
+/* heartbeat dot: redrawn on every refresh so its pulse plays once,
+   and turns grey when three refreshes are missed */
+.hb {
+    position: relative;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+}
+
+.hb.live {
+    background: var(--accent);
+    animation: hb .6s ease-out, hbStale .6s 16s forwards;
+}
+
+.hb.live::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    opacity: 0;
+    animation: hbRing .9s ease-out;
+}
+
+@keyframes hb { 30% { transform: scale(1.45); } }
+@keyframes hbRing { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(3); } }
+@keyframes hbStale { to { background: var(--muted); } }
+
+main {
+    width: 100%;
+    max-width: 420px;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+#modes {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+}
+
+button,
+.tile {
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 64px;
+    background: var(--surface-2);
+    cursor: pointer;
+    transition: transform .12s ease, background-color .2s ease;
+}
+
+button span {
+    font-size: 8pt;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+button svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+button:active { transform: scale(.96); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (hover: hover) {
+    button:hover { box-shadow: 0 0 0 1px var(--accent); }
+}
+
+button[aria-pressed=true] {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+}
+
+button[data-mode="5"][aria-pressed=true] { background: var(--accent-2); }
+
+button.wait {
+    border-color: var(--accent);
+    animation: wait 1s ease-in-out infinite;
+}
+
+@keyframes wait { 50% { opacity: .5; } }
+
+.tile {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-width: 0;
+    padding: 8px 10px;
+    background: var(--surface);
+}
+
+.cap {
+    font-size: 8pt;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    height: 128px;
+}
+
+.state .cap { align-self: flex-start; }
+.state svg { height: 56px; flex: 1; min-height: 0; }
+.state b { font-weight: 700; }
+
+.flame path { fill: var(--border); }
+.flame path + path { fill: var(--surface); }
+.flame.lit path { fill: #f4502f; }
+.flame.lit path + path { fill: #ffc23d; }
+
+.dial path { fill: none; stroke: var(--border); stroke-width: 11; }
+.dial line { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
+.dial circle { fill: var(--text); }
+
+.room { height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
+.head { display: flex; justify-content: space-between; gap: 4px; }
+.head .cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.temp {
+    text-align: right;
+    font-size: 24pt;
+    font-weight: 700;
+    letter-spacing: -.04em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.temp small {
+    font-size: 9pt;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--muted);
+    padding-left: 2px;
+}
+
+.goal {
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+}
+
+.goal * { font-size: 9pt; white-space: nowrap; }
+.goal span { color: var(--muted); }
+.goal .above { color: var(--above); }
+.goal .below { color: var(--below); }
+
+.trend { font-size: 7pt; color: var(--accent); }
+.trend.down { color: var(--accent-2); }
+
+/* history chart behind the temperature */
+.hist {
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 55%;
+    color: var(--accent);
+    pointer-events: none;
+}
+
+.histA { fill: currentColor; opacity: .12; }
+.histL { fill: none; stroke: currentColor; stroke-width: 1.25px; opacity: .45; }
+
+#note {
+    grid-column: 1 / -1;
+    min-height: 2.8em;
+    font-size: 9pt;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--accent-2);
+}
+
+/* the script flips this block for the "Col" cookie, as EasyFetch does */
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ground: #070c12;
+        --surface: #101a24;
+        --surface-2: #16232e;
+        --text: #e8f1f7;
+        --muted: #8195a6;
+        --accent: #3ddcc8;
+        --accent-2: #ff5470;
+        --above: #ff9b3d;
+        --below: #5aa9ff;
+        --border: #22333f;
+        --grid: #ffffff06;
+        --bar: #070c12d9;
+        color-scheme: dark;
+    }
+}
+</style>
+</head>
+<body>
+<header><i class="hb" id="hb"></i><h1>Fűtés</h1><span id="unit"></span></header>
+<main>
+    <div id="modes" role="group" aria-label="Fűtési mód">
+        <button data-mode="1"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.6 6.6a8 8 0 1 0 10.8 0"/></svg><span>Ki</span></button>
+        <button data-mode="2"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/></svg><span>Éjjel</span></button>
+        <button data-mode="3"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1.500-2 .5-6 2-9.500Z"/></svg><span>Be</span></button>
+        <button data-mode="4"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/></svg><span>2 zóna</span></button>
+        <button data-mode="5"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></svg><span>15 perc</span></button>
+    </div>
+    <div class="tile state">
+        <div class="cap">Állapot</div>
+        <svg class="flame" id="flame" viewBox="0 0 48 64" aria-hidden="true"><path d="M27 1c2 14 20 22 20 40a22 22 0 0 1-46 0c0-9 5-14 9-19 0 6 2 9 5 10C22 24 20 12 27 1Z"/><path d="M25 32c1 7 10 10 10 18a11 11 0 0 1-22 0c0-5 3-7 5-10 1 3 2 4 4 4 3-3 2-8 3-12Z"/></svg>
+        <b id="heat">–</b>
+    </div>
+    <div class="tile state">
+        <div class="cap">Mód</div>
+        <svg class="dial" id="dial" viewBox="0 0 120 72" aria-hidden="true"></svg>
+        <b id="mode">–</b>
+    </div>
+    <div id="note" role="status"></div>
+</main>
+<script>
+(function () {
+    // What is shown, by ESPEasy task and value name:
+    //   Data#Relay = heating on (above 0), Data#Mode = mode 1-5,
+    //   RemT#T1.. = room temperatures, SetT#sT1.. = their set points.
+    // A mode button sends the event RemoteTime=<mode>, which the rules handle.
+    const rooms = (window.futRooms || "T1,T2,T3,T4").split(",").map(s => s.trim());
+    const MODES = ["Ki", "Ki", "Éjjel", "Be", "2 zóna", "15 perc"];
+    const DIAL = ["#2b7de0", "#12b84a", "#f5c800", "#f57a1f", "#ee2f2f"];
+    const POLL = 5000;              // ms between refreshes
+    const TIMEOUT = 5500;           // ms before a request is given up
+    const STEP = 60000;             // the history keeps one point a minute...
+    const KEEP = 180;               // ...for this many minutes
+    const TREND_HOLD = 600000;      // ms a trend arrow stays after the last change
+
+    const $ = id => document.getElementById(id);
+    const trends = {};
+    let hist = {}, histSaved = 0;
+    let names = null;               // task names by task number
+    let timer, busy = false, again = false, misses = 0;
+    let want = null;                // { mode, until } after a tap, until the ESP reports that mode
+
+    try { hist = JSON.parse(localStorage.getItem("futHist")) || {}; } catch (e) { }
+
+    if (document.cookie.includes("Col=1")) {
+        for (const rule of document.styleSheets[0].cssRules) {
+            if (rule.conditionText && rule.conditionText.includes("prefers-color-scheme")) rule.media.mediaText = "(prefers-color-scheme: light)";
+        }
+    }
+
+    // room tiles
+    const tiles = rooms.map(name => {
+        const el = document.createElement("div");
+        el.className = "tile room";
+        el.innerHTML = '<div class="head"><div class="cap"></div><span class="trend"></span></div>' +
+            '<div class="temp"><b style="font:inherit">–</b><small>°C</small></div>' +
+            '<div class="goal"><span></span><b></b></div><div></div>';
+        el.querySelector(".cap").textContent = name;
+        el.lastChild.style.display = "contents";
+        $("note").before(el);
+        return el;
+    });
+
+    async function get(url) {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), TIMEOUT);
+        try {
+            const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+            if (!r.ok) throw new Error(r.status);
+            return await r.text();
+        } finally {
+            clearTimeout(t);
+        }
+    }
+
+    // value of a task as { v: number or NaN, dec: decimals }; names ignore case, as in ESPEasy
+    function value(sensors, task, name) {
+        const same = (a, b) => String(a).toLowerCase() === b.toLowerCase();
+        const s = sensors.find(s => same(names[s.TaskNumber], task));
+        const i = s && (s.TaskValues || []).find(i => same(i.Name, name));
+        return { v: i ? parseFloat(i.Value) : NaN, dec: i && i.NrDecimals != null ? i.NrDecimals : 2 };
+    }
+
+    function trend(key, text, el) {
+        const v = parseFloat(text), now = Date.now();
+        const t = trends[key] || (trends[key] = { v, d: 0, ts: now });
+        if (v !== t.v) { t.d = v > t.v ? 1 : -1; t.v = v; t.ts = now; }
+        else if (now - t.ts > TREND_HOLD) t.d = 0;
+        el.className = t.d < 0 ? "trend down" : "trend";
+        el.textContent = t.d ? (t.d > 0 ? "\u25B2\uFE0E" : "\u25BC\uFE0E") : "";
+    }
+
+    function addHist(key, v) {
+        const step = Math.floor(Date.now() / STEP);
+        const h = Array.isArray(hist[key]) ? hist[key] : (hist[key] = []);
+        const last = h[h.length - 1];
+        if (last && last[0] === step) last[1] = v; else h.push([step, v]);
+        while (h.length && h[0][0] <= step - KEEP) h.shift();
+        return h;
+    }
+
+    function histSvg(h) {
+        const t0 = h[0][0], span = h[h.length - 1][0] - t0;
+        if (span <= 0) return "";
+        const vs = h.map(p => p[1]), lo = Math.min(...vs), range = Math.max(...vs) - lo;
+        const x = t => ((t - t0) / span * 100).toFixed(2);
+        const y = v => (range ? 92 - (v - lo) / range * 80 : 60).toFixed(2);
+        // a gap of more than two minutes breaks the line
+        const segs = [[]];
+        h.forEach((p, i) => {
+            if (i && p[0] - h[i - 1][0] > 2) segs.push([]);
+            segs[segs.length - 1].push(p);
+        });
+        let line = "", area = "";
+        for (const s of segs.filter(s => s.length > 1)) {
+            const pts = s.map(p => x(p[0]) + "," + y(p[1])).join(" L");
+            line += "M" + pts;
+            area += "M" + x(s[0][0]) + ",100 L" + pts + " L" + x(s[s.length - 1][0]) + ",100Z";
+        }
+        return line && '<svg class="hist" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="histA" d="' + area +
+            '"/><path class="histL" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
+    }
+
+    // five arc segments, coloured up to the mode, and a needle on the last one
+    function drawDial(mode) {
+        const at = (deg, r) => { const a = deg * Math.PI / 180; return (60 - r * Math.cos(a)).toFixed(1) + " " + (62 - r * Math.sin(a)).toFixed(1); };
+        let s = "";
+        DIAL.forEach((c, i) => {
+            s += '<path d="M' + at(i * 36 + 2, 50) + "A50 50 0 0 1 " + at(i * 36 + 34, 50) + '"' + (i < mode ? ' style="stroke:' + c + '"' : "") + "/>";
+        });
+        const [nx, ny] = at(mode >= 1 ? mode * 36 - 18 : 0, 34).split(" ");
+        $("dial").innerHTML = s + '<line x1="60" y1="62" x2="' + nx + '" y2="' + ny + '"/><circle cx="60" cy="62" r="6"/>';
+    }
+
+    function draw(sensors) {
+        const relay = value(sensors, "Data", "Relay").v;
+        $("flame").classList.toggle("lit", relay > 0);
+        $("heat").textContent = isNaN(relay) ? "–" : relay > 0 ? "Fűt" : "Nem fűt";
+
+        const mode = Math.round(value(sensors, "Data", "Mode").v);
+        if (want && mode === want.mode) want = null;
+        if (want && Date.now() > want.until) { want = null; note("Az ESP nem vette át az új módot."); }
+        drawDial(mode);
+        $("mode").textContent = MODES[mode] || "–";
+        marks(mode);
+
+        tiles.forEach((el, i) => {
+            const t = value(sensors, "RemT", "T" + (i + 1)), g = value(sensors, "SetT", "sT" + (i + 1));
+            const ok = !isNaN(t.v), text = ok ? t.v.toFixed(t.dec) : "–";
+            el.querySelector(".temp b").textContent = text;
+            if (ok) {
+                trend(i, text, el.querySelector(".trend"));
+                el.lastChild.innerHTML = histSvg(addHist("T" + (i + 1), t.v));
+            }
+            const [goal, dev] = el.querySelector(".goal").children;
+            goal.textContent = isNaN(g.v) ? "" : "cél " + g.v.toFixed(g.dec);
+            const d = Math.round((t.v - g.v) * 100) / 100;
+            dev.textContent = isNaN(d) ? "" : (d > 0 ? "+" : "") + (d || 0).toFixed(2);
+            dev.className = d > 0 ? "above" : d < 0 ? "below" : "";
+        });
+
+        if (Date.now() - histSaved > STEP) {
+            histSaved = Date.now();
+            try { localStorage.setItem("futHist", JSON.stringify(hist)); } catch (e) { }
+        }
+    }
+
+    function marks(mode) {
+        for (const b of $("modes").children) {
+            const m = +b.dataset.mode;
+            b.setAttribute("aria-pressed", m === (mode === 0 ? 1 : mode));
+            b.classList.toggle("wait", !!want && want.mode === m);
+        }
+    }
+
+    function note(text) { $("note").textContent = text; }
+
+    function beat() {
+        const old = $("hb"), dot = old.cloneNode();
+        dot.className = "hb live";
+        old.replaceWith(dot);
+    }
+
+    async function poll() {
+        clearTimeout(timer);
+        if (document.hidden) return;                    // starts again when the page is shown
+        if (busy) { again = true; return; }
+        busy = true;
+        try {
+            // the first refresh reads the whole /json for the task names; later ones use
+            // sensorupdate, which has only task numbers and values and is lighter for the ESP
+            const json = JSON.parse(await get(names ? "/json?view=sensorupdate" : "/json"));
+            const sensors = json.Sensors || [];
+            if (!names) {
+                names = {};
+                for (const s of sensors) names[s.TaskNumber] = s.TaskName;
+                $("unit").textContent = json.System["Unit Name"];
+            }
+            draw(sensors);
+            beat();
+            if (misses >= 3) note("");
+            misses = 0;
+        } catch (e) {
+            if (++misses >= 3) note("Nincs kapcsolat az ESP-vel, a látható értékek régiek.");
+        }
+        busy = false;
+        clearTimeout(timer);
+        timer = setTimeout(poll, again ? 0 : want ? 1000 : POLL);
+        again = false;
+    }
+
+    $("modes").addEventListener("click", async e => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const mode = +b.dataset.mode;
+        note("");
+        const mine = want = { mode, until: Date.now() + 8000 };
+        for (const x of $("modes").children) x.classList.toggle("wait", x === b);
+        try {
+            await get("/control?cmd=event,RemoteTime=" + mode);
+        } catch (err) {
+            if (want === mine) {
+                want = null;
+                b.classList.remove("wait");
+                note("A parancs nem ért el az ESP-hez, próbáld újra.");
+            }
+            return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(poll, 400);
+    });
+
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+
+    drawDial(0);
+    poll();
+})();
+</script>
+</body>
+</html>
