@@ -17,6 +17,7 @@
     --accent-2: #e8405f;
     --above: #b4570a;
     --off: #b9c6d0;
+    --warn: #f0a52e;
     --below: #1f6fc9;
     --on-accent: #07131a;
     --border: #c9d5de;
@@ -118,8 +119,8 @@ main {
 #modes {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
 }
 
 button,
@@ -155,6 +156,27 @@ button svg {
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+}
+
+/* open window: an indicator, not a button */
+#win {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--muted);
+    border: 1px dashed var(--border);
+    border-radius: 4px;
+}
+
+#win svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+#win span { font-size: 8pt; font-weight: 700; line-height: 1.1; text-align: center; }
+#win.on { color: var(--on-accent); background: var(--warn); border: 0; }
+
+@media (max-width: 374px) {
+    #modes { gap: 4px; }
+    #modes span { font-size: 7pt; }
 }
 
 button:active { transform: scale(.96); }
@@ -201,11 +223,14 @@ button.wait {
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    height: 128px;
+    min-height: 152px;
 }
 
 .state .cap { align-self: flex-start; }
-.state svg { height: 56px; flex: 1; min-height: 0; }
+.icons { flex: 1; display: flex; align-items: center; gap: 10px; }
+.icons svg { height: 72px; }
+.icons svg[hidden] { display: none; }
+.icons.two svg { height: 58px; }
 .state b { font-weight: 700; }
 
 .flame path { fill: var(--border); }
@@ -213,9 +238,9 @@ button.wait {
 .flame.lit path { fill: #f4502f; }
 .flame.lit path + path { fill: #ffc23d; }
 
-.dial path { fill: none; stroke: var(--border); stroke-width: 11; }
-.dial line { stroke: var(--text); stroke-width: 4; stroke-linecap: round; }
-.dial circle { fill: var(--text); }
+.boiler { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.boiler .water { fill: var(--below); stroke: none; }
+.boiler .hot { stroke: var(--accent-2); }
 
 .room { height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
 .head { display: flex; justify-content: space-between; gap: 4px; }
@@ -269,13 +294,14 @@ button.wait {
 .histL { fill: none; stroke: currentColor; stroke-width: 1.25px; opacity: .45; }
 
 /* timeline of what the rules decided */
-#log { grid-column: 1 / -1; }
 #log .head * { font-size: 8pt; }
+#log { display: flex; flex-direction: column; }
 #code { color: var(--muted); font-weight: 600; }
 
 #bar {
     position: relative;
     height: 26px;
+    flex: none;
     margin: 8px 0 3px;
     overflow: hidden;
     border-radius: 3px;
@@ -285,18 +311,14 @@ button.wait {
 }
 
 #bar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
-#bar .s3, #keys .s3 { background: var(--above); }
-#bar .s4, #keys .s4 { background: var(--accent); }
-#bar .s5, #keys .s5 { background: var(--accent-2); }
+#bar .s3 { background: var(--above); }
+#bar .s4 { background: var(--accent); }
+#bar .s5 { background: var(--accent-2); }
 #bar .pick { box-shadow: inset 0 0 0 2px var(--text); }
 #hours { position: relative; height: 13px; }
 #hours span { position: absolute; transform: translateX(-50%); font-size: 8pt; color: var(--muted); }
 #hours .end { right: 0; transform: none; }
-#why { margin-top: 5px; min-height: 2.8em; font-size: 10pt; line-height: 1.4; }
-#keys { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-#keys span { display: flex; align-items: center; gap: 5px; font-size: 8pt; color: var(--muted); }
-#keys i { width: 9px; height: 9px; border-radius: 2px; }
-
+#why { margin-top: 5px; min-height: 5.2em; font-size: 8.5pt; line-height: 1.3; }
 .room { cursor: pointer; transition: transform .12s ease; }
 .room:active { transform: scale(.98); }
 .room:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -356,6 +378,7 @@ button.wait {
         --accent-2: #ff5470;
         --above: #ff9b3d;
         --off: #2b3f4e;
+        --warn: #ffb547;
         --below: #5aa9ff;
         --border: #22333f;
         --grid: #ffffff06;
@@ -369,6 +392,7 @@ button.wait {
 <header><i class="hb" id="hb"></i><h1>Fűtés</h1><span id="unit"></span></header>
 <main>
     <div id="modes" role="group" aria-label="Fűtési mód">
+        <div id="win" role="status"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4ZM12 3v18M12 6 7 8.500v10L12 21"/></svg><span>Ablak</span></div>
         <button data-mode="1"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.6 6.6a8 8 0 1 0 10.8 0"/></svg><span>Ki</span></button>
         <button data-mode="2"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500Z"/></svg><span>Éjjel</span></button>
         <button data-mode="3"><svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.500 2-4.500 0 2 1 3 2 3 1.500-2 .5-6 2-9.500Z"/></svg><span>Be</span></button>
@@ -377,20 +401,17 @@ button.wait {
     </div>
     <div class="tile state">
         <div class="cap">Állapot</div>
-        <svg class="flame" id="flame" viewBox="0 0 48 64" aria-hidden="true"><path d="M27 1c2 14 20 22 20 40a22 22 0 0 1-46 0c0-9 5-14 9-19 0 6 2 9 5 10C22 24 20 12 27 1Z"/><path d="M25 32c1 7 10 10 10 18a11 11 0 0 1-22 0c0-5 3-7 5-10 1 3 2 4 4 4 3-3 2-8 3-12Z"/></svg>
+        <div class="icons" id="icons">
+            <svg class="flame" id="flame" viewBox="0 0 48 64" aria-hidden="true"><path d="M27 1c2 14 20 22 20 40a22 22 0 0 1-46 0c0-9 5-14 9-19 0 6 2 9 5 10C22 24 20 12 27 1Z"/><path d="M25 32c1 7 10 10 10 18a11 11 0 0 1-22 0c0-5 3-7 5-10 1 3 2 4 4 4 3-3 2-8 3-12Z"/></svg>
+            <svg class="boiler" id="boiler" viewBox="0 0 48 64" aria-hidden="true" hidden><path class="water" d="M8 30c5-4 11 4 16 0s11 4 16 0v14a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6Z"/><rect x="6" y="4" width="36" height="48" rx="8"/><path class="hot" d="M18 13c-3 3 3 5 0 9M24 13c-3 3 3 5 0 9M30 13c-3 3 3 5 0 9"/><path d="M16 52v8M32 52v8"/></svg>
+        </div>
         <b id="heat">–</b>
     </div>
-    <div class="tile state">
-        <div class="cap">Mód</div>
-        <svg class="dial" id="dial" viewBox="0 0 120 72" aria-hidden="true"></svg>
-        <b id="mode">–</b>
-    </div>
-    <div class="tile" id="log" hidden>
-        <div class="head"><div class="cap">Döntések, utolsó 3 óra</div><span id="code"></span></div>
+    <div class="tile" id="log">
+        <div class="head"><div class="cap">Döntések</div><span id="code"></span></div>
         <div id="bar" role="img"></div>
         <div id="hours"></div>
         <div id="why"></div>
-        <div id="keys"></div>
     </div>
     <div id="note" role="status"></div>
 </main>
@@ -403,16 +424,20 @@ button.wait {
 <script>
 (function () {
     // What is shown, by ESPEasy task and value name:
-    //   Data#Relay = heating on (above 0), Data#Mode = mode 1-5,
+    //   OpenTherm#CHactive, OpenTherm#DHWactive = the boiler heats the house, the hot water,
+    //   Data#Relay = heating on (above 0), used when there is no OpenTherm task,
+    //   Data#Mode = mode 1-5,
     //   Data#State = which branch of the heating rule decided last (see STATES),
     //   RemT#T1.. = room temperatures, SetT#sT1.. = their set points.
     // A mode button sends the event RemoteTime=<mode>, which the rules handle.
+    // An open window also sets mode 1; futngv.esp tells that apart: it returns var#1 (the mode
+    // the rules go back to) and var#15 (1 while they hold the heating off for a window).
     // The thermostat pop-up writes a set point with TaskValueSet, so SetT must be a Dummy task.
     const rooms = (window.futRooms || "T1,T2,T3,T4").split(",").map(s => s.trim());
-    const MODES = ["Ki", "Ki", "Éjjel", "Be", "2 zóna", "15 perc"];
     // The rules write these numbers to Data#State; "rooms" are T2 to T4 together
     const STATES = {
         1: "Ki van kapcsolva",
+        1.1: "Nem fűt: nyitott ablak miatt szünetel",     // kept by this page for 1 with an open window
         1.5: "Éjjeli mód: 6:00 és 17:40 között nem fűt",
         2: "Nem fűt: a szobák átlaga elérte a célt",
         2.5: "Nem fűt: a nappali és a szobák átlaga is elérte a célt",
@@ -420,8 +445,6 @@ button.wait {
         4: "Fűt: csak a nappali van a cél alatt",
         5: "Fűt: 15 perces fűtés"
     };
-    const KEYS = { 3: "fűt", 4: "csak nappali", 5: "15 perc" };
-    const DIAL = ["#2b7de0", "#12b84a", "#f5c800", "#f57a1f", "#ee2f2f"];
     const POLL = 5000;              // ms between refreshes
     const TIMEOUT = 5500;           // ms before a request is given up
     const STEP = 60000;             // the history keeps one point a minute...
@@ -437,6 +460,8 @@ button.wait {
     const trends = {};
     let hist = {}, histSaved = 0;
     let names = null;               // task names by task number
+    let win = null;                 // { back: mode } while an open window holds the heating off
+    let hasVars = true;             // false when futngv.esp isn't on this ESP
     let timer, busy = false, again = false, misses = 0;
     let want = null;                // { mode, until } after a tap, until the ESP reports that mode
 
@@ -543,8 +568,7 @@ button.wait {
             if (joined) last.b = t;
             if (joined && last.v === v) last.b = t + 1; else runs.push({ v, a: t, b: t + 1 });
         }
-        $("log").hidden = !runs.length;
-        if (!runs.length) return;
+        if (!runs.length) { $("why").textContent = "Nincs adat"; return; }
         const pos = t => ((t - from) / KEEP * 100).toFixed(2);
         const clock = t => new Date(t * STEP).toLocaleTimeString("hu", { hour: "2-digit", minute: "2-digit" });
         const cur = runs[runs.length - 1];
@@ -553,7 +577,7 @@ button.wait {
             '" style="left:' + pos(Math.max(r.a, from)) + "%;width:" + ((r.b - Math.max(r.a, from)) / KEEP * 100).toFixed(2) + '%"></i>').join("");
         let hours = "";
         for (let t = from; t <= now; t++) {
-            if (new Date(t * STEP).getMinutes() === 0 && t - from > KEEP * .05 && now - t > KEEP * .13) hours += '<span style="left:' + pos(t) + '%">' + clock(t) + "</span>";
+            if (new Date(t * STEP).getMinutes() === 0 && t - from > KEEP * .12 && now - t > KEEP * .25) hours += '<span style="left:' + pos(t) + '%">' + clock(t) + "</span>";
         }
         $("hours").innerHTML = hours + '<span class="end">most</span>';
         const name = v => STATES[v] || "Ismeretlen állapot";
@@ -563,10 +587,8 @@ button.wait {
         const span = one === cur ? "" : clock(one.a) + (one.b - one.a > 1 ? "–" + clock(one.b) : "") + ": ";
         $("why").textContent = none ? "Erről az időről nincs adat, mert az oldal nem volt nyitva."
             : span + name(one.v) + (one === cur && mins > 0 ? (since ? " (" : " (legalább ") + mins + " perce)" : "");
-        $("code").textContent = none ? "" : one.v;
+        $("code").textContent = none ? "" : one.v === 1.1 ? 1 : one.v;
         $("bar").setAttribute("aria-label", name(cur.v));
-        $("keys").innerHTML = Object.keys(KEYS).filter(k => runs.some(r => r.v === +k))
-            .map(k => '<span><i class="s' + k + '"></i>' + KEYS[k] + "</span>").join("");
     }
 
     $("bar").addEventListener("click", e => {
@@ -577,35 +599,46 @@ button.wait {
         pickTimer = setTimeout(() => { picked = null; drawLog(); }, 8000);
     });
 
-    // five arc segments, coloured up to the mode, and a needle on the last one
-    function drawDial(mode) {
-        const at = (deg, r) => { const a = deg * Math.PI / 180; return (60 - r * Math.cos(a)).toFixed(1) + " " + (62 - r * Math.sin(a)).toFixed(1); };
-        let s = "";
-        DIAL.forEach((c, i) => {
-            s += '<path d="M' + at(i * 36 + 2, 50) + "A50 50 0 0 1 " + at(i * 36 + 34, 50) + '"' + (i < mode ? ' style="stroke:' + c + '"' : "") + "/>";
-        });
-        const [nx, ny] = at(mode >= 1 ? mode * 36 - 18 : 0, 34).split(" ");
-        $("dial").innerHTML = s + '<line x1="60" y1="62" x2="' + nx + '" y2="' + ny + '"/><circle cx="60" cy="62" r="6"/>';
+    // the house and the hot water, as the boiler reports them
+    function drawHeat(sensors) {
+        const has = Object.values(names).some(n => n.toLowerCase() === "opentherm");
+        const ch = has ? value(sensors, "OpenTherm", "CHactive").v : value(sensors, "Data", "Relay").v;
+        const dhw = has ? value(sensors, "OpenTherm", "DHWactive").v : 0;
+        const known = !isNaN(ch) || !isNaN(dhw);
+        $("flame").classList.toggle("lit", ch > 0);
+        $("flame").toggleAttribute("hidden", dhw > 0 && !(ch > 0));
+        $("boiler").toggleAttribute("hidden", !(dhw > 0));
+        $("icons").classList.toggle("two", ch > 0 && dhw > 0);
+        $("heat").textContent = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + melegvíz" : "Fűt") : dhw > 0 ? "Melegvíz" : "Nem fűt";
+    }
+
+    // whether mode 1 comes from an open window, and which mode follows it
+    async function readWindow(sensors) {
+        if (Math.round(value(sensors, "Data", "Mode").v) !== 1 || !hasVars) { win = null; return; }
+        try {
+            const m = /^\s*(\d+)[\d.]*;(\d+)/.exec(await get("/futngv.esp"));
+            win = m && m[2] === "1" ? { back: +m[1] } : null;
+        } catch (e) {
+            if (e.message === "404") { hasVars = false; win = null; }
+        }
     }
 
     // whether a reported value is v, as far as its decimals show
     const same = (g, v) => Math.abs(g.v - v) < .5 / 10 ** g.dec + .001;
 
     function draw(sensors) {
-        const relay = value(sensors, "Data", "Relay").v;
-        $("flame").classList.toggle("lit", relay > 0);
-        $("heat").textContent = isNaN(relay) ? "–" : relay > 0 ? "Fűt" : "Nem fűt";
+        drawHeat(sensors);
 
         const state = value(sensors, "Data", "State").v;
-        if (!isNaN(state)) addHist("State", state);
+        if (!isNaN(state)) addHist("State", state === 1 && win ? 1.1 : state);
         drawLog();
 
         const mode = Math.round(value(sensors, "Data", "Mode").v);
         if (want && mode === want.mode) want = null;
         if (want && Date.now() > want.until) { want = null; note("Az ESP nem vette át az új módot."); }
-        drawDial(mode);
-        $("mode").textContent = MODES[mode] || "–";
-        marks(mode);
+        $("win").classList.toggle("on", !!win);
+        $("win").lastChild.innerHTML = win ? "Ablak<br>nyitva" : "Ablak";
+        marks(win ? win.back : mode);
 
         tiles.forEach((el, i) => {
             const t = value(sensors, "RemT", "T" + (i + 1)), g = value(sensors, "SetT", "sT" + (i + 1));
@@ -641,7 +674,7 @@ button.wait {
     }
 
     function marks(mode) {
-        for (const b of $("modes").children) {
+        for (const b of $("modes").querySelectorAll("button")) {
             const m = +b.dataset.mode;
             b.setAttribute("aria-pressed", m === (mode === 0 ? 1 : mode));
             b.classList.toggle("wait", !!want && want.mode === m);
@@ -785,9 +818,10 @@ button.wait {
             const sensors = json.Sensors || [];
             if (!names) {
                 names = {};
-                for (const s of sensors) names[s.TaskNumber] = s.TaskName;
+                for (const s of sensors) names[s.TaskNumber] = String(s.TaskName);
                 $("unit").textContent = json.System["Unit Name"];
             }
+            await readWindow(sensors);
             draw(sensors);
             beat();
             if (misses >= 3) note("");
@@ -807,7 +841,7 @@ button.wait {
         const mode = +b.dataset.mode;
         note("");
         const mine = want = { mode, until: Date.now() + 8000 };
-        for (const x of $("modes").children) x.classList.toggle("wait", x === b);
+        for (const x of $("modes").querySelectorAll("button")) x.classList.toggle("wait", x === b);
         try {
             await get("/control?cmd=event,RemoteTime=" + mode);
         } catch (err) {
@@ -827,7 +861,6 @@ button.wait {
         else if (open >= 0) sendGoal(open);
     });
 
-    drawDial(0);
     poll();
 })();
 </script>
