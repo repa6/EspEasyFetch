@@ -227,20 +227,13 @@ button.wait {
 }
 
 .state .cap { align-self: flex-start; }
-.icons { flex: 1; display: flex; align-items: center; gap: 10px; }
-.icons svg { height: 72px; }
-.icons svg[hidden] { display: none; }
-.icons.two svg { height: 58px; }
-.state b { font-weight: 700; }
-
-.flame path { fill: var(--border); }
-.flame path + path { fill: var(--surface); }
-.flame.lit path { fill: #f4502f; }
-.flame.lit path + path { fill: #ffc23d; }
-
-.boiler { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.boiler .water { fill: var(--below); stroke: none; }
-.boiler .hot { stroke: var(--accent-2); }
+/* flame and hot water tank: outlines, the active one in colour */
+.icons { flex: 1; display: flex; align-items: center; gap: 20px; }
+.icons svg { height: 68px; fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.icons .on { opacity: 1; stroke: currentColor; }
+.icons .on .body { fill: currentColor; fill-opacity: .16; }
+#flame.on { color: var(--above); }
+#boiler.on { color: var(--below); }
 
 .room { height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
 .head { display: flex; justify-content: space-between; gap: 4px; }
@@ -402,8 +395,8 @@ button.wait {
     <div class="tile state">
         <div class="cap">Állapot</div>
         <div class="icons" id="icons">
-            <svg class="flame" id="flame" viewBox="0 0 48 64" aria-hidden="true"><path d="M27 1c2 14 20 22 20 40a22 22 0 0 1-46 0c0-9 5-14 9-19 0 6 2 9 5 10C22 24 20 12 27 1Z"/><path d="M25 32c1 7 10 10 10 18a11 11 0 0 1-22 0c0-5 3-7 5-10 1 3 2 4 4 4 3-3 2-8 3-12Z"/></svg>
-            <svg class="boiler" id="boiler" viewBox="0 0 48 64" aria-hidden="true" hidden><path class="water" d="M8 30c5-4 11 4 16 0s11 4 16 0v14a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6Z"/><rect x="6" y="4" width="36" height="48" rx="8"/><path class="hot" d="M18 13c-3 3 3 5 0 9M24 13c-3 3 3 5 0 9M30 13c-3 3 3 5 0 9"/><path d="M16 52v8M32 52v8"/></svg>
+            <svg id="flame" viewBox="0 0 48 64" aria-hidden="true"><path class="body" d="M26 4c1 13 18 20 18 37a20 20 0 0 1-40 0c0-8 4-13 8-18 0 6 2 9 5 10C20 24 19 14 26 4Z"/><path d="M25 36c1 6 8 8 8 14a9 9 0 0 1-18 0c0-4 2-6 4-8 1 2 2 3 3 3 2-3 2-6 3-9Z"/></svg>
+            <svg id="boiler" viewBox="0 0 48 64" aria-hidden="true"><rect class="body" x="7" y="4" width="34" height="48" rx="9"/><path d="M13 32c4-4 7 4 11 0s7 4 11 0M19 13c-3 3 3 5 0 9M24 13c-3 3 3 5 0 9M29 13c-3 3 3 5 0 9M17 52v8M31 52v8"/></svg>
         </div>
         <b id="heat">–</b>
     </div>
@@ -605,11 +598,9 @@ button.wait {
         const ch = has ? value(sensors, "OpenTherm", "CHactive").v : value(sensors, "Data", "Relay").v;
         const dhw = has ? value(sensors, "OpenTherm", "DHWactive").v : 0;
         const known = !isNaN(ch) || !isNaN(dhw);
-        $("flame").classList.toggle("lit", ch > 0);
-        $("flame").toggleAttribute("hidden", dhw > 0 && !(ch > 0));
-        $("boiler").toggleAttribute("hidden", !(dhw > 0));
-        $("icons").classList.toggle("two", ch > 0 && dhw > 0);
-        $("heat").textContent = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + melegvíz" : "Fűt") : dhw > 0 ? "Melegvíz" : "Nem fűt";
+        $("flame").classList.toggle("on", ch > 0);
+        $("boiler").classList.toggle("on", dhw > 0);
+        $("heat").textContent = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + HMV" : "Fűt") : dhw > 0 ? "HMV" : "Nem fűt";
     }
 
     // whether mode 1 comes from an open window, and which mode follows it
