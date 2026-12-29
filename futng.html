@@ -379,6 +379,9 @@ button.wait {
     const TREND_HOLD = 600000;      // ms a trend arrow stays after the last change
 
     const LOW = 10, HIGH = 28;      // set points the thermostat offers, °C
+    // The rules need every set point to end in 5 hundredths. The person picks tenths (22.3),
+    // and this is always added to what is saved (22.35).
+    const EXTRA = .05;
 
     const $ = id => document.getElementById(id);
     const trends = {};
@@ -489,6 +492,9 @@ button.wait {
         $("dial").innerHTML = s + '<line x1="60" y1="62" x2="' + nx + '" y2="' + ny + '"/><circle cx="60" cy="62" r="6"/>';
     }
 
+    // whether a reported value is v, as far as its decimals show
+    const same = (g, v) => Math.abs(g.v - v) < .5 / 10 ** g.dec + .001;
+
     function draw(sensors) {
         const relay = value(sensors, "Data", "Relay").v;
         $("flame").classList.toggle("lit", relay > 0);
@@ -511,9 +517,9 @@ button.wait {
             }
             seen[i] = { t, g: { ...g } };
             let p = goals[i];
-            if (p && (Math.abs(g.v - p.v) < .006 || Date.now() > p.until)) {
-                if (Math.abs(g.v - p.v) >= .006) note("Az ESP nem vette át a hőmérsékletet.");
-                else if (open === i) note("Beállítva", true);
+            if (p && (same(g, p.v) || Date.now() > p.until)) {
+                if (!same(g, p.v)) note("Az ESP nem vette át a hőmérsékletet.");
+                else if (open === i) note("Beállítva: " + p.v.toFixed(2) + " °C", true);
                 p = null;
                 delete goals[i];
             }
@@ -560,11 +566,11 @@ button.wait {
         $("thermo").showModal();
     }
 
-    const goalOf = i => goals[i] ? goals[i].v : seen[i].g.v;
-    const short = v => v.toFixed(Math.abs(v * 10 - Math.round(v * 10)) < .01 ? 1 : 2);
+    // the set point in the pop-up as the person sees it: whole tenths, without EXTRA
+    const pickOf = i => Math.floor((goals[i] ? goals[i].v : seen[i].g.v) * 10 + .01) / 10;
 
     function drawRing() {
-        const v = goalOf(open), t = seen[open].t.v;
+        const v = pickOf(open), t = seen[open].t.v;
         const deg = x => 135 + (Math.min(HIGH, Math.max(LOW, x)) - LOW) / (HIGH - LOW) * 270;
         const at = (d, r) => (100 + r * Math.cos(d * Math.PI / 180)).toFixed(1) + " " + (100 + r * Math.sin(d * Math.PI / 180)).toFixed(1);
         const arc = to => "M" + at(135, 80) + "A80 80 0 " + (to - 135 > 180 ? 1 : 0) + " 1 " + at(to, 80);
@@ -573,20 +579,20 @@ button.wait {
         ring.innerHTML = '<path d="' + arc(405) + '"/><path class="set" d="' + arc(deg(v)) + '"/>' +
             (isNaN(t) ? "" : '<path class="now" d="M' + at(deg(t), 54) + "L" + at(deg(t), 63) + '"/>') +
             '<circle class="knob" cx="' + kx + '" cy="' + ky + '" r="11"/>' +
-            '<text x="100" y="66">BEÁLLÍTVA °C</text><text class="big" x="100" y="108">' + short(v) + "</text>" +
+            '<text x="100" y="66">BEÁLLÍTVA °C</text><text class="big" x="100" y="108">' + v.toFixed(1) + "</text>" +
             '<text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + "</text>" +
             '<text x="43" y="173">' + LOW + '</text><text x="157" y="173">' + HIGH + "</text>";
-        ring.classList.toggle("heat", v > t);
+        ring.classList.toggle("heat", v + EXTRA > t);
         ring.setAttribute("aria-valuemin", LOW);
         ring.setAttribute("aria-valuemax", HIGH);
         ring.setAttribute("aria-valuenow", v);
     }
 
     // shows the new set point at once and sends it when it has been left alone for a moment
-    function setGoal(v) {
-        v = Math.round(Math.min(HIGH, Math.max(LOW, v)) * 100) / 100;
-        if (v === goalOf(open)) return;
-        goals[open] = { v, until: Infinity };
+    function setGoal(pick) {
+        pick = Math.round(Math.min(HIGH, Math.max(LOW, pick)) * 10) / 10;
+        if (pick === pickOf(open)) return;
+        goals[open] = { v: Math.round((pick + EXTRA) * 100) / 100, until: Infinity };
         note("Küldés…", true);
         drawRing();
         clearTimeout(sendTimer);
@@ -612,8 +618,8 @@ button.wait {
         timer = setTimeout(poll, 300);
     }
 
-    // up or down to the next tenth
-    const step = d => setGoal(Math.round((d > 0 ? Math.floor(goalOf(open) * 10 + .01) + 1 : Math.ceil(goalOf(open) * 10 - .01) - 1)) / 10);
+    // up or down a tenth
+    const step = d => setGoal(pickOf(open) + d / 10);
 
     for (const [id, d] of [["less", -1], ["more", 1]]) {
         let hold;
@@ -639,7 +645,7 @@ button.wait {
         if (first && (Math.hypot(x, y) < 58 || (rel > 285 && rel < 345))) return false;
         const to = LOW + (rel > 270 ? (rel > 315 ? 0 : 270) : rel) / 270 * (HIGH - LOW);
         // no jump from one end to the other across the gap
-        if (first || Math.abs(to - goalOf(open)) < (HIGH - LOW) / 2) setGoal(Math.round(to * 2) / 2);
+        if (first || Math.abs(to - pickOf(open)) < (HIGH - LOW) / 2) setGoal(Math.round(to * 2) / 2);
         return true;
     }
     $("ring").addEventListener("pointerdown", e => {
