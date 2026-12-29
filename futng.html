@@ -267,6 +267,44 @@ button.wait {
 .histA { fill: currentColor; opacity: .12; }
 .histL { fill: none; stroke: currentColor; stroke-width: 1.25px; opacity: .45; }
 
+.room { cursor: pointer; transition: transform .12s ease; }
+.room:active { transform: scale(.98); }
+.room:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.goal span.wait { animation: wait 1s ease-in-out infinite; }
+
+@media (hover: hover) {
+    .room:hover { box-shadow: 0 0 0 1px var(--accent); }
+}
+
+/* thermostat pop-up */
+#thermo {
+    width: min(92vw, 340px);
+    margin: auto;
+    padding: 12px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+#thermo::backdrop { background: #000000a6; }
+#thermo header { position: static; justify-content: space-between; height: auto; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#thermo h2 { font-size: 13pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tClose { width: 40px; height: 36px; background: none; font-size: 20px; }
+#ring { display: block; width: 100%; max-height: 60vh; touch-action: none; cursor: pointer; outline: none; }
+#ring:focus-visible .knob { stroke: var(--accent); }
+#ring path { fill: none; stroke: var(--surface-2); stroke-width: 14; stroke-linecap: round; }
+#ring .set { stroke: var(--accent); }
+#ring .now { stroke: var(--text); stroke-width: 3; }
+#ring .knob { fill: var(--text); stroke: var(--surface); stroke-width: 3; }
+#ring.heat .set { stroke: var(--above); }
+#ring text { text-anchor: middle; fill: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+#ring .big { fill: var(--text); font-size: 40px; font-weight: 700; letter-spacing: -.04em; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.steps button { height: 52px; font-size: 22px; touch-action: manipulation; }
+#tNote { min-height: 1.6em; margin-top: 8px; font-size: 9pt; text-align: center; color: var(--muted); }
+#tNote.bad { color: var(--accent-2); }
+
 #note {
     grid-column: 1 / -1;
     min-height: 2.8em;
@@ -318,12 +356,19 @@ button.wait {
     </div>
     <div id="note" role="status"></div>
 </main>
+<dialog id="thermo" aria-labelledby="tName">
+    <header><h2 id="tName"></h2><button id="tClose" aria-label="Bezárás">&times;</button></header>
+    <svg id="ring" viewBox="0 0 200 180" tabindex="0" role="slider" aria-label="Beállított hőmérséklet"></svg>
+    <div class="steps"><button id="less" aria-label="Hidegebb">&minus;</button><button id="more" aria-label="Melegebb">+</button></div>
+    <div id="tNote" role="status"></div>
+</dialog>
 <script>
 (function () {
     // What is shown, by ESPEasy task and value name:
     //   Data#Relay = heating on (above 0), Data#Mode = mode 1-5,
     //   RemT#T1.. = room temperatures, SetT#sT1.. = their set points.
     // A mode button sends the event RemoteTime=<mode>, which the rules handle.
+    // The thermostat pop-up writes a set point with TaskValueSet, so SetT must be a Dummy task.
     const rooms = (window.futRooms || "T1,T2,T3,T4").split(",").map(s => s.trim());
     const MODES = ["Ki", "Ki", "Éjjel", "Be", "2 zóna", "15 perc"];
     const DIAL = ["#2b7de0", "#12b84a", "#f5c800", "#f57a1f", "#ee2f2f"];
@@ -333,12 +378,18 @@ button.wait {
     const KEEP = 180;               // ...for this many minutes
     const TREND_HOLD = 600000;      // ms a trend arrow stays after the last change
 
+    const LOW = 10, HIGH = 28;      // set points the thermostat offers, °C
+
     const $ = id => document.getElementById(id);
     const trends = {};
     let hist = {}, histSaved = 0;
     let names = null;               // task names by task number
     let timer, busy = false, again = false, misses = 0;
     let want = null;                // { mode, until } after a tap, until the ESP reports that mode
+
+    const goals = {};               // { v, until } per room: a set point not yet confirmed by the ESP
+    const seen = [];                // last reported { t, g } per room
+    let open = -1, sendTimer;       // room in the thermostat pop-up, and its delayed sending
 
     try { hist = JSON.parse(localStorage.getItem("futHist")) || {}; } catch (e) { }
 
@@ -349,7 +400,7 @@ button.wait {
     }
 
     // room tiles
-    const tiles = rooms.map(name => {
+    const tiles = rooms.map((name, i) => {
         const el = document.createElement("div");
         el.className = "tile room";
         el.innerHTML = '<div class="head"><div class="cap"></div><span class="trend"></span></div>' +
@@ -357,6 +408,12 @@ button.wait {
             '<div class="goal"><span></span><b></b></div><div></div>';
         el.querySelector(".cap").textContent = name;
         el.lastChild.style.display = "contents";
+        el.tabIndex = 0;
+        el.setAttribute("role", "button");
+        el.addEventListener("click", () => openThermo(i));
+        el.addEventListener("keydown", e => {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openThermo(i); }
+        });
         $("note").before(el);
         return el;
     });
@@ -373,12 +430,12 @@ button.wait {
         }
     }
 
-    // value of a task as { v: number or NaN, dec: decimals }; names ignore case, as in ESPEasy
+    // value of a task as { v: number or NaN, dec: decimals, at: "task number,value number" }; names ignore case, as in ESPEasy
     function value(sensors, task, name) {
         const same = (a, b) => String(a).toLowerCase() === b.toLowerCase();
         const s = sensors.find(s => same(names[s.TaskNumber], task));
         const i = s && (s.TaskValues || []).find(i => same(i.Name, name));
-        return { v: i ? parseFloat(i.Value) : NaN, dec: i && i.NrDecimals != null ? i.NrDecimals : 2 };
+        return { v: i ? parseFloat(i.Value) : NaN, dec: i && i.NrDecimals != null ? i.NrDecimals : 2, at: i ? s.TaskNumber + "," + i.ValueNumber : "" };
     }
 
     function trend(key, text, el) {
@@ -452,12 +509,24 @@ button.wait {
                 trend(i, text, el.querySelector(".trend"));
                 el.lastChild.innerHTML = histSvg(addHist("T" + (i + 1), t.v));
             }
+            seen[i] = { t, g: { ...g } };
+            let p = goals[i];
+            if (p && (Math.abs(g.v - p.v) < .006 || Date.now() > p.until)) {
+                if (Math.abs(g.v - p.v) >= .006) note("Az ESP nem vette át a hőmérsékletet.");
+                else if (open === i) note("Beállítva", true);
+                p = null;
+                delete goals[i];
+            }
+            if (p) g.v = p.v;
             const [goal, dev] = el.querySelector(".goal").children;
+            goal.className = p ? "wait" : "";
             goal.textContent = isNaN(g.v) ? "" : "cél " + g.v.toFixed(g.dec);
             const d = Math.round((t.v - g.v) * 100) / 100;
             dev.textContent = isNaN(d) ? "" : (d > 0 ? "+" : "") + (d || 0).toFixed(2);
             dev.className = d > 0 ? "above" : d < 0 ? "below" : "";
         });
+
+        if (open >= 0) drawRing();
 
         if (Date.now() - histSaved > STEP) {
             histSaved = Date.now();
@@ -473,7 +542,124 @@ button.wait {
         }
     }
 
-    function note(text) { $("note").textContent = text; }
+    // shown under the tiles, and in the pop-up while it is open
+    function note(text, good) {
+        $("note").textContent = good ? "" : text;
+        $("tNote").textContent = text;
+        $("tNote").className = good ? "" : "bad";
+    }
+
+    // ---- thermostat pop-up: a 270 degree ring from LOW to HIGH
+
+    function openThermo(i) {
+        if (!seen[i] || isNaN(seen[i].g.v)) return note("Ehhez a szobához nincs beállítható hőmérséklet.");
+        open = i;
+        note("");
+        $("tName").textContent = rooms[i];
+        drawRing();
+        $("thermo").showModal();
+    }
+
+    const goalOf = i => goals[i] ? goals[i].v : seen[i].g.v;
+    const short = v => v.toFixed(Math.abs(v * 10 - Math.round(v * 10)) < .01 ? 1 : 2);
+
+    function drawRing() {
+        const v = goalOf(open), t = seen[open].t.v;
+        const deg = x => 135 + (Math.min(HIGH, Math.max(LOW, x)) - LOW) / (HIGH - LOW) * 270;
+        const at = (d, r) => (100 + r * Math.cos(d * Math.PI / 180)).toFixed(1) + " " + (100 + r * Math.sin(d * Math.PI / 180)).toFixed(1);
+        const arc = to => "M" + at(135, 80) + "A80 80 0 " + (to - 135 > 180 ? 1 : 0) + " 1 " + at(to, 80);
+        const [kx, ky] = at(deg(v), 80).split(" ");
+        const ring = $("ring");
+        ring.innerHTML = '<path d="' + arc(405) + '"/><path class="set" d="' + arc(deg(v)) + '"/>' +
+            (isNaN(t) ? "" : '<path class="now" d="M' + at(deg(t), 54) + "L" + at(deg(t), 63) + '"/>') +
+            '<circle class="knob" cx="' + kx + '" cy="' + ky + '" r="11"/>' +
+            '<text x="100" y="66">BEÁLLÍTVA °C</text><text class="big" x="100" y="108">' + short(v) + "</text>" +
+            '<text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + "</text>" +
+            '<text x="43" y="173">' + LOW + '</text><text x="157" y="173">' + HIGH + "</text>";
+        ring.classList.toggle("heat", v > t);
+        ring.setAttribute("aria-valuemin", LOW);
+        ring.setAttribute("aria-valuemax", HIGH);
+        ring.setAttribute("aria-valuenow", v);
+    }
+
+    // shows the new set point at once and sends it when it has been left alone for a moment
+    function setGoal(v) {
+        v = Math.round(Math.min(HIGH, Math.max(LOW, v)) * 100) / 100;
+        if (v === goalOf(open)) return;
+        goals[open] = { v, until: Infinity };
+        note("Küldés…", true);
+        drawRing();
+        clearTimeout(sendTimer);
+        sendTimer = setTimeout(sendGoal, 700, open);
+    }
+
+    async function sendGoal(i) {
+        clearTimeout(sendTimer);
+        const mine = goals[i];
+        if (!mine || mine.until !== Infinity) return;
+        mine.until = Date.now() + 8000;
+        try {
+            await get("/control?cmd=TaskValueSet," + seen[i].g.at + "," + mine.v.toFixed(2));
+        } catch (e) {
+            if (goals[i] === mine) {
+                delete goals[i];
+                note("A beállítás nem ért el az ESP-hez, próbáld újra.");
+                if (open >= 0) drawRing();
+            }
+            return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(poll, 300);
+    }
+
+    // up or down to the next tenth
+    const step = d => setGoal(Math.round((d > 0 ? Math.floor(goalOf(open) * 10 + .01) + 1 : Math.ceil(goalOf(open) * 10 - .01) - 1)) / 10);
+
+    for (const [id, d] of [["less", -1], ["more", 1]]) {
+        let hold;
+        const stop = () => clearTimeout(hold);
+        $(id).addEventListener("pointerdown", e => {
+            if (e.button) return;
+            const again = () => { step(d); hold = setTimeout(again, 110); };
+            step(d);
+            hold = setTimeout(again, 450);
+        });
+        for (const n of ["pointerup", "pointerleave", "pointercancel"]) $(id).addEventListener(n, stop);
+        $(id).addEventListener("click", e => { if (!e.detail) step(d); });     // keyboard
+        $(id).addEventListener("contextmenu", e => e.preventDefault());
+        $("thermo").addEventListener("close", stop);
+    }
+
+    // dragging moves in half degrees; only touches on the ring count
+    let drag = false;
+    function ringTo(e, first) {
+        const b = $("ring").getBoundingClientRect(), k = Math.max(200 / b.width, 180 / b.height);
+        const x = (e.clientX - b.left - b.width / 2) * k, y = (e.clientY - b.top - b.height / 2) * k - 10;
+        const rel = (Math.atan2(y, x) * 180 / Math.PI - 135 + 720) % 360;
+        if (first && (Math.hypot(x, y) < 58 || (rel > 285 && rel < 345))) return false;
+        const to = LOW + (rel > 270 ? (rel > 315 ? 0 : 270) : rel) / 270 * (HIGH - LOW);
+        // no jump from one end to the other across the gap
+        if (first || Math.abs(to - goalOf(open)) < (HIGH - LOW) / 2) setGoal(Math.round(to * 2) / 2);
+        return true;
+    }
+    $("ring").addEventListener("pointerdown", e => {
+        drag = !e.button && ringTo(e, true);
+        if (drag) $("ring").setPointerCapture(e.pointerId);
+    });
+    $("ring").addEventListener("pointermove", e => { if (drag) ringTo(e); });
+    for (const n of ["pointerup", "pointercancel"]) $("ring").addEventListener(n, () => { drag = false; });
+    $("ring").addEventListener("keydown", e => {
+        const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (d) { e.preventDefault(); step(d); }
+    });
+
+    $("tClose").addEventListener("click", () => $("thermo").close());
+    $("thermo").addEventListener("click", e => { if (e.target === $("thermo") && outside(e)) $("thermo").close(); });
+    $("thermo").addEventListener("close", () => { const i = open; open = -1; drag = false; sendGoal(i); });
+    const outside = e => {
+        const b = $("thermo").getBoundingClientRect();
+        return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
+    };
 
     function beat() {
         const old = $("hb"), dot = old.cloneNode();
@@ -505,7 +691,7 @@ button.wait {
         }
         busy = false;
         clearTimeout(timer);
-        timer = setTimeout(poll, again ? 0 : want ? 1000 : POLL);
+        timer = setTimeout(poll, again ? 0 : want || Object.keys(goals).length ? 1000 : POLL);
         again = false;
     }
 
@@ -530,7 +716,10 @@ button.wait {
         timer = setTimeout(poll, 400);
     });
 
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) poll();
+        else if (open >= 0) sendGoal(open);
+    });
 
     drawDial(0);
     poll();
