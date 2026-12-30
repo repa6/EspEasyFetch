@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fűtés</title>
-<!-- Heating page, opened through futng.esp. futng.htm.gz is this file gzipped: gzip -9 -n < futng.html > futng.htm.gz
+<!-- Heating page, opened through fut.esp. futng.htm.gz is this file gzipped: gzip -9 -n < futng.html > futng.htm.gz
      Colours and tile look come from Test/test.css. -->
 <style>
 :root {
@@ -303,7 +303,8 @@ button.wait {
     background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 6px);
 }
 
-#bar { margin: auto 0 9px; }     /* at the bottom, level with the one in the state card */
+#bar { margin: auto 0 0; }     /* at the bottom, level with the one in the state card */
+#hours { box-sizing: content-box; padding-top: 9px; }     /* no dead gap between the two when tapping */
 #bar, #hours { cursor: pointer; }
 #bar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
 #bar .s3 { background: var(--above); }
@@ -358,6 +359,22 @@ button.wait {
 .steps button { height: 52px; font-size: 22px; touch-action: manipulation; }
 #tNote { min-height: 1.6em; margin-top: 8px; font-size: 9pt; text-align: center; color: var(--muted); }
 #tNote.bad { color: var(--accent-2); }
+
+/* opens the EasyFetch dashboard, see fut.esp */
+#adv {
+    grid-column: 1 / -1;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 9pt;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+#adv:active { transform: scale(.98); }
+#adv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 #note {
     grid-column: 1 / -1;
@@ -416,6 +433,7 @@ button.wait {
         <div id="bar" role="img"></div>
         <div class="hours" id="hours"></div>
     </div>
+    <a id="adv" href="/fut.esp?halado">Haladó nézet</a>
     <div id="note" role="status"></div>
 </main>
 <dialog id="thermo" aria-labelledby="tName">
@@ -498,7 +516,7 @@ button.wait {
         el.addEventListener("keydown", e => {
             if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openThermo(i); }
         });
-        $("note").before(el);
+        $("adv").before(el);
         return el;
     });
 

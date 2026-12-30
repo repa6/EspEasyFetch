@@ -13,11 +13,16 @@
    Change them here: this file is the only place that holds them. */
 window.futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
 
-/* Wrapper for the heating page: loads futng.htm.gz from the ESP's file system
-   and shows it in place of this page, the same way fetch.esp opens EasyFetch.
+/* One address for both pages, loaded from the ESP's file system and shown in
+   place of this one:
+     /fut.esp          the heating page, futng.htm.gz
+     /fut.esp?halado   the EasyFetch dashboard, fetch.htm.gz
+   The dashboard rewrites the address to ? or ?unit=N when a unit is picked, so
+   anything with a question mark is the dashboard and a reload stays there.
    ESPEasy runs every line of a .esp file through its template parser, so this
    file avoids percent signs and square brackets. */
 (function () {
+  var file = location.href.indexOf("?") < 0 ? "futng.htm.gz" : "fetch.htm.gz";
   function show(html) {
     document.open();
     document.write(html);
@@ -25,10 +30,10 @@ window.futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
   }
   function fail() {
     document.getElementById("msg").innerHTML =
-      "A futng.htm.gz nem tölthető be erről az ESP-ről. Töltsd fel itt: " +
+      "A " + file + " nem tölthető be erről az ESP-ről. Töltsd fel itt: " +
       "<a href='/filelist'>Tools &gt; File browser</a>, majd frissítsd az oldalt.";
   }
-  fetch("/futng.htm.gz", { cache: "no-cache" })
+  fetch("/" + file, { cache: "no-cache" })
     .then(function (r) {
       if (!r.ok) { throw new Error(r.status); }
       return r.text();
