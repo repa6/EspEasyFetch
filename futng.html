@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fűtés</title>
-<!-- Heating page, opened through fut.esp. futng.htm.gz is this file gzipped: gzip -9 -n < futng.html > futng.htm.gz
+<!-- Heating page, opened through fut.esp. tools/build.mjs makes futng.htm.gz from this file.
      Colours and tile look come from Test/test.css. -->
 <style>
 :root {
@@ -148,7 +148,7 @@ button span {
     white-space: nowrap;
 }
 
-button svg {
+#modes svg {
     width: 22px;
     height: 22px;
     fill: none;
@@ -170,7 +170,6 @@ button svg {
     border-radius: 4px;
 }
 
-#win svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 #win span { font-size: 8pt; font-weight: 700; line-height: 1.1; text-align: center; }
 #win.on { color: var(--on-accent); background: var(--warn); border: 0; }
 
@@ -180,10 +179,10 @@ button svg {
 }
 
 button:active { transform: scale(.96); }
-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, .room:focus-visible, #adv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 @media (hover: hover) {
-    button:hover { box-shadow: 0 0 0 1px var(--accent); }
+    button:hover, .room:hover { box-shadow: 0 0 0 1px var(--accent); }
 }
 
 button[aria-pressed=true] {
@@ -306,14 +305,12 @@ button.wait {
 #bar { margin: auto 0 0; }     /* at the bottom, level with the one in the state card */
 #hours { box-sizing: content-box; padding-top: 9px; }     /* no dead gap between the two when tapping */
 #bar, #hours { cursor: pointer; }
-#bar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
-#bar .s3 { background: var(--above); }
+#bar i, #heatBar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
+#bar .s3, #heatBar .ch { background: var(--above); }
 #bar .s4 { background: var(--accent); }
 #bar .s5 { background: var(--accent-2); }
 #bar .pick { box-shadow: inset 0 0 0 2px var(--text); }
 /* the same for the boiler, which heats either the house or the hot water */
-#heatBar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
-#heatBar .ch { background: var(--above); }
 #heatBar .dhw { background: var(--below); }
 #heatBar, #heatHours { align-self: stretch; }
 .hours { position: relative; height: 13px; }
@@ -323,13 +320,7 @@ button.wait {
 #why div { font-size: inherit; }
 #why div:first-child:not(:only-child) { font-weight: 700; }
 .room { cursor: pointer; transition: transform .12s ease; }
-.room:active { transform: scale(.98); }
-.room:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .goal span.wait { animation: wait 1s ease-in-out infinite; }
-
-@media (hover: hover) {
-    .room:hover { box-shadow: 0 0 0 1px var(--accent); }
-}
 
 /* thermostat pop-up */
 #thermo {
@@ -373,8 +364,7 @@ button.wait {
     text-align: center;
     text-decoration: none;
 }
-#adv:active { transform: scale(.98); }
-#adv:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.room:active, #adv:active { transform: scale(.98); }
 
 #note {
     grid-column: 1 / -1;

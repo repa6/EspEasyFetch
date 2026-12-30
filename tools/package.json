@@ -1,0 +1,12 @@
+{
+  "name": "espeasyfetch-build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "@gfx/zopfli": "1.0.15",
+    "html-minifier-terser": "8.0.0",
+    "lightningcss": "1.33.0",
+    "terser": "5.51.4"
+  }
+}
