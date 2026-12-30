@@ -226,13 +226,13 @@ button.wait {
 }
 
 .state .cap { align-self: flex-start; }
-/* flame and hot water tank: outlines, the active one in colour */
-.icons { flex: 1; display: flex; align-items: center; gap: 20px; }
-.icons svg { height: 68px; fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
-.icons .on { opacity: 1; stroke: currentColor; }
+/* flame and hot water tank: outlines in their colour on the bar below, dim until active; they shrink on narrow cards */
+.icons { flex: 1; max-width: 100%; display: flex; align-items: center; gap: 20px; }
+.icons svg { width: 51px; min-width: 0; height: 68px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
+.icons .on { opacity: 1; }
 .icons .on .body { fill: currentColor; fill-opacity: .16; }
-#flame.on { color: var(--above); }
-#boiler.on { color: var(--below); }
+#flame { color: var(--above); }
+#boiler { color: var(--below); }
 
 .room { height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
 .head { display: flex; justify-content: space-between; gap: 4px; }
