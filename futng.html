@@ -23,7 +23,7 @@
     --border: #c9d5de;
     --grid: #0d1a240a;
     --bar: #e9eef2d9;
-    --mono: ui-monospace, "SF Mono", SFMono-Regular, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+    --mono: ui-monospace, "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
     color-scheme: light;
 }
 
@@ -244,7 +244,6 @@ button.wait {
     font-weight: 700;
     letter-spacing: -.04em;
     line-height: 1.1;
-    font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
@@ -259,7 +258,6 @@ button.wait {
 .goal {
     display: flex;
     justify-content: space-between;
-    font-variant-numeric: tabular-nums;
 }
 
 .goal * { font-size: 9pt; white-space: nowrap; }
@@ -344,7 +342,7 @@ button.wait {
 #ring .now { stroke: var(--text); stroke-width: 3; }
 #ring .knob { fill: var(--text); stroke: var(--surface); stroke-width: 3; }
 #ring.heat .set { stroke: var(--above); }
-#ring text { text-anchor: middle; fill: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; }
+#ring text { text-anchor: middle; fill: var(--muted); font-size: 9px; }
 #ring .big { fill: var(--text); font-size: 40px; font-weight: 700; letter-spacing: -.04em; }
 .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .steps button { height: 52px; font-size: 22px; touch-action: manipulation; }

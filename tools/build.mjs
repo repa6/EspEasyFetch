@@ -14,18 +14,30 @@ const file = name => new URL("../" + name, import.meta.url);
 const read = name => fs.readFileSync(file(name), "utf8");
 const write = (name, data) => {
     fs.writeFileSync(file(name), data);
-    console.log(name.padEnd(16), Buffer.byteLength(data));
+    const size = Buffer.byteLength(data);
+    console.log(name.padEnd(16), String(size).padStart(6), /gz$|\.esp$/.test(name) ? blocks(size) + " x 4 KB on LittleFS" : "");
 };
 
+// Flash blocks a file takes on LittleFS: up to 512 bytes it's kept with the file name, without
+// a block; otherwise 4096 bytes each, less a few pointers at the start of all but the first.
+function blocks(size) {
+    if (size <= 512) return 0;
+    let n = 0;
+    for (let room = 0; room < size; n++) room += 4096 - (n ? 4 * (Math.log2(n & -n) + 1) : 0);
+    return n;
+}
+
 // Oldest browsers the CSS must work in; keeps the -webkit- prefixes Safari needs
-const targets = { chrome: 90 << 16, firefox: 90 << 16, safari: 14 << 16, ios_saf: 14 << 16 };
-const css = code => lightning.transform({
+const dashboardTargets = { chrome: 90 << 16, firefox: 90 << 16, safari: 14 << 16, ios_saf: 14 << 16 };
+// The heating page's pop-up is a <dialog>, which Safari has since 15.4 anyway
+const heatingTargets = { chrome: 90 << 16, firefox: 98 << 16, safari: 15 << 16 | 4 << 8, ios_saf: 15 << 16 | 4 << 8 };
+const css = (code, targets = dashboardTargets) => lightning.transform({
     filename: "page.css", code: Buffer.from(code), minify: true, targets,
     exclude: lightning.Features.LightDark | lightning.Features.Colors
 }).code.toString();
 
 // Top-level names stay: inline handlers and efc.js use them
-const js = async (code, options) => (await terser(code, { ecma: 2020, compress: { passes: 4, ecma: 2020, ...options }, mangle: true })).code;
+const js = async (code, options, format) => (await terser(code, { ecma: 2020, compress: { passes: 4, ecma: 2020, ...options }, mangle: true, format })).code;
 
 const html = code => htmlMin(code, {
     collapseWhitespace: true, removeComments: true, removeAttributeQuotes: true,
@@ -79,20 +91,32 @@ async function dashboard() {
     write("fetch.htm.gz", await gzip(min));
 }
 
+// Ids, classes and animations of the heating page that get one-letter names. Every whole word is
+// replaced, in the style, markup and script alike, so list only words used for nothing else.
+const HEATING_NAMES = ("heatHours heatBar tClose tNote tName hbStale hbRing histA histL thermo boiler flame icons "
+    + "modes trend knob steps above below dhw temp goal room hours").split(" ");
+const shortNames = page => page.replace(/[\w-]+/g, word => {
+    const i = HEATING_NAMES.indexOf(word);
+    return i < 0 ? word : String.fromCharCode(65 + i);
+});
+// 8.500 -> 8.5 in icons; the space between tags is all in flex or grid boxes
+const markup = code => code.replace(/ d="[^"]*"/g, d => d.replace(/(\.\d*?[1-9])0+(?!\d)/g, "$1")).replace(/>\s+</g, "><");
+
 async function heating() {
     const parts = read("futng.html").match(/^([^]*?<style>)([^]*?)(<\/style>[^]*?<script>)([^]*?)(<\/script>[^]*)$/);
-    const page = await html(parts[1] + css(parts[2]) + parts[3] + await js(parts[4]) + parts[5]);
-    write("futng.htm.gz", await gzip(shortVars(page)));
+    const page = await html(parts[1] + css(parts[2], heatingTargets) + markup(parts[3])
+        + await js(parts[4], { inline: 0, reduce_funcs: false }, { quote_style: 1 }) + markup(parts[5]));
+    write("futng.htm.gz", await gzip(shortNames(shortVars(page))));
 }
 
 // The room names stay on a line of their own, with a comment, so they can be edited in the output
 async function wrapper() {
     const source = read("fut.src.esp");
-    const rooms = source.match(/^window\.futRooms = "[^"]*";$/m);
-    if (!rooms) throw new Error("no window.futRooms line in fut.src.esp");
+    const rooms = source.match(/^futRooms = "[^"]*";$/m);
+    if (!rooms) throw new Error("no futRooms line in fut.src.esp");
     const parts = source.replace(rooms[0], "").match(/^([^]*?<style>)([^]*?)(<\/style>[^]*?<script>)([^]*?)(<\/script>[^]*)$/);
     const page = await html(parts[1] + css(parts[2]) + parts[3] + "/*js*/" + parts[5]);
-    const out = page.replace("/*js*/", () => "\n/* RemT T1-T4 */\n" + rooms[0] + "\n");
+    const out = page.replace("/*js*/", () => "\n" + rooms[0] + "\n");
     const [head, tail] = [out.slice(0, out.indexOf("</script>")), out.slice(out.indexOf("</script>"))];
     const all = head + await js(parts[4]) + tail;
     // ESPEasy's template parser would act on these

@@ -2,16 +2,16 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width">
 <title>Fűtés</title>
-<style>html,body{margin:0;height:100vh;background:#070c12;color:#8195a6;font-family:monospace}p{margin:0;padding:2em;text-align:center}a{color:#3ddcc8}</style>
+<style>body{background:#070c12;color:#8195a6}</style>
 </head>
 <body>
-<p id="msg">Betöltés...</p>
+Betöltés...
 <script>
 /* Room names for RemT T1, T2, T3, T4, in that order, separated by commas.
    Change them here or in fut.esp, which tools/build.mjs makes from this file. */
-window.futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
+futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
 
 /* One address for both pages, loaded from the ESP's file system and shown in
    place of this one:
@@ -20,25 +20,14 @@ window.futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
    The dashboard rewrites the address to ? or ?unit=N when a unit is picked, so
    anything with a question mark is the dashboard and a reload stays there.
    ESPEasy runs every line of a .esp file through its template parser, so this
-   file avoids percent signs and square brackets. */
+   file avoids percent signs and square brackets.
+   Keep it small: up to 512 bytes LittleFS stores it without a 4 KB block of its own. */
 (function () {
-  var file = location.href.indexOf("?") < 0 ? "futng.htm.gz" : "fetch.htm.gz";
-  function show(html) {
-    document.open();
-    document.write(html);
-    document.close();
-  }
-  function fail() {
-    document.getElementById("msg").innerHTML =
-      "A " + file + " nem tölthető be erről az ESP-ről. Töltsd fel itt: " +
-      "<a href='/filelist'>Tools &gt; File browser</a>, majd frissítsd az oldalt.";
-  }
-  fetch("/" + file, { cache: "no-cache" })
-    .then(function (r) {
-      if (!r.ok) { throw new Error(r.status); }
-      return r.text();
-    })
-    .then(show, fail);
+  const d = document, page = location.href.includes("?") ? "/fetch.htm.gz" : "/futng.htm.gz";
+  fetch(page, { cache: "no-cache" })
+    .then(r => r.ok ? r.text() : Promise.reject())
+    .then(html => { d.open(); d.write(html); d.close(); },
+      () => { d.body.textContent = "Nem tölthető be: " + page; });
 })();
 </script>
 </body>

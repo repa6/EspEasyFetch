@@ -1,4 +1,3 @@
-<!DOCTYPE html><html lang=hu><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Fűtés</title><style>html,body{color:#8195a6;background:#070c12;height:100vh;margin:0;font-family:monospace}p{text-align:center;margin:0;padding:2em}a{color:#3ddcc8}</style><p id=msg>Betöltés...</p><script>
-/* RemT T1-T4 */
-window.futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
-!function(){var t=location.href.indexOf("?")<0?"futng.htm.gz":"fetch.htm.gz";fetch("/"+t,{cache:"no-cache"}).then(function(t){if(!t.ok)throw new Error(t.status);return t.text()}).then(function(t){document.open(),document.write(t),document.close()},function(){document.getElementById("msg").innerHTML="A "+t+" nem tölthető be erről az ESP-ről. Töltsd fel itt: <a href='/filelist'>Tools &gt; File browser</a>, majd frissítsd az oldalt."})}();</script>
+<!DOCTYPE html><html lang=hu><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Fűtés</title><style>body{color:#8195a6;background:#070c12}</style>Betöltés...<script>
+futRooms = "Szoba 1,Szoba 2,Szoba 3,Szoba 4";
+!function(){const t=document,e=location.href.includes("?")?"/fetch.htm.gz":"/futng.htm.gz";fetch(e,{cache:"no-cache"}).then(t=>t.ok?t.text():Promise.reject()).then(e=>{t.open(),t.write(e),t.close()},()=>{t.body.textContent="Nem tölthető be: "+e})}();</script>
