@@ -291,26 +291,33 @@ button.wait {
 #log { display: flex; flex-direction: column; }
 #code { color: var(--muted); font-weight: 600; }
 
-#bar {
+#bar,
+#heatBar {
     position: relative;
     height: 26px;
     flex: none;
     margin: 8px 0 3px;
     overflow: hidden;
     border-radius: 3px;
-    cursor: pointer;
     /* no data: hatched */
     background: repeating-linear-gradient(135deg, var(--border) 0 1px, transparent 1px 6px);
 }
 
+#bar { cursor: pointer; }
 #bar i { position: absolute; top: 0; bottom: 0; background: var(--off); }
 #bar .s3 { background: var(--above); }
 #bar .s4 { background: var(--accent); }
 #bar .s5 { background: var(--accent-2); }
 #bar .pick { box-shadow: inset 0 0 0 2px var(--text); }
-#hours { position: relative; height: 13px; }
-#hours span { position: absolute; transform: translateX(-50%); font-size: 8pt; color: var(--muted); }
-#hours .end { right: 0; transform: none; }
+/* the same for the boiler: heating in the upper lane, hot water in the lower */
+#heatBar i { position: absolute; height: 12px; top: 0; background: var(--off); }
+#heatBar .w { top: 14px; }
+#heatBar .ch { background: var(--above); }
+#heatBar .dhw { background: var(--below); }
+#heatBar, #heatHours { align-self: stretch; }
+.hours { position: relative; height: 13px; }
+.hours span { position: absolute; transform: translateX(-50%); font-size: 8pt; color: var(--muted); }
+.hours .end { right: 0; transform: none; }
 #why { margin-top: 5px; min-height: 5.2em; font-size: 8.5pt; line-height: 1.3; }
 .room { cursor: pointer; transition: transform .12s ease; }
 .room:active { transform: scale(.98); }
@@ -394,16 +401,17 @@ button.wait {
     </div>
     <div class="tile state">
         <div class="cap">Állapot</div>
-        <div class="icons" id="icons">
+        <div class="icons" id="icons" role="img">
             <svg id="flame" viewBox="0 0 48 64" aria-hidden="true"><path class="body" d="M26 4c1 13 18 20 18 37a20 20 0 0 1-40 0c0-8 4-13 8-18 0 6 2 9 5 10C20 24 19 14 26 4Z"/><path d="M25 36c1 6 8 8 8 14a9 9 0 0 1-18 0c0-4 2-6 4-8 1 2 2 3 3 3 2-3 2-6 3-9Z"/></svg>
             <svg id="boiler" viewBox="0 0 48 64" aria-hidden="true"><rect class="body" x="7" y="4" width="34" height="48" rx="9"/><path d="M13 32c4-4 7 4 11 0s7 4 11 0M19 13c-3 3 3 5 0 9M24 13c-3 3 3 5 0 9M29 13c-3 3 3 5 0 9M17 52v8M31 52v8"/></svg>
         </div>
-        <b id="heat">–</b>
+        <div id="heatBar" role="img"></div>
+        <div class="hours" id="heatHours"></div>
     </div>
     <div class="tile" id="log">
         <div class="head"><div class="cap">Döntések</div><span id="code"></span></div>
         <div id="bar" role="img"></div>
-        <div id="hours"></div>
+        <div class="hours" id="hours"></div>
         <div id="why"></div>
     </div>
     <div id="note" role="status"></div>
@@ -423,8 +431,10 @@ button.wait {
     //   Data#State = which branch of the heating rule decided last (see STATES),
     //   RemT#T1.. = room temperatures, SetT#sT1.. = their set points.
     // A mode button sends the event RemoteTime=<mode>, which the rules handle.
-    // An open window also sets mode 1; futngv.esp tells that apart: it returns var#1 (the mode
-    // the rules go back to) and var#15 (1 while they hold the heating off for a window).
+    // An open window also sets mode 1, with the mode to go back to in var#1, which futngv.esp
+    // returns. The rules leave var#1 as it is when someone picks a mode, so the buttons for the
+    // lasting modes set it too: mode 1 with a higher var#1 then always means a window, and the
+    // rules' 15 minute timer goes back to the mode picked last instead of an older one.
     // The thermostat pop-up writes a set point with TaskValueSet, so SetT must be a Dummy task.
     const rooms = (window.futRooms || "T1,T2,T3,T4").split(",").map(s => s.trim());
     // The rules write these numbers to Data#State; "rooms" are T2 to T4 together
@@ -550,29 +560,44 @@ button.wait {
             '"/><path class="histL" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
     }
 
-    // Timeline of Data#State over the last KEEP minutes. Like the charts it only knows
-    // the minutes when this page was open; the rest stays hatched.
-    function drawLog() {
-        const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
-        const runs = [];            // { v, a, b }: state v from minute a up to, not including, b
-        for (const [t, v] of hist.State || []) {
+    // the history of a value as runs { v, a, b }: v from minute a up to, not including, b
+    function runsOf(key) {
+        const runs = [];
+        for (const [t, v] of hist[key] || []) {
             const last = runs[runs.length - 1];
             const joined = last && t - last.b <= 1;
             if (joined) last.b = t;
             if (joined && last.v === v) last.b = t + 1; else runs.push({ v, a: t, b: t + 1 });
         }
+        return runs;
+    }
+
+    const clock = t => new Date(t * STEP).toLocaleTimeString("hu", { hour: "2-digit", minute: "2-digit" });
+
+    function place(r, from) {
+        const a = Math.max(r.a, from);
+        return ' style="left:' + ((a - from) / KEEP * 100).toFixed(2) + "%;width:" + ((r.b - a) / KEEP * 100).toFixed(2) + '%"';
+    }
+
+    function hoursAxis(from, now) {
+        let s = "";
+        for (let t = from; t <= now; t++) {
+            if (new Date(t * STEP).getMinutes() === 0 && t - from > KEEP * .12 && now - t > KEEP * .25) s += '<span style="left:' + ((t - from) / KEEP * 100).toFixed(2) + '%">' + clock(t) + "</span>";
+        }
+        return s + '<span class="end">most</span>';
+    }
+
+    // Timeline of Data#State over the last KEEP minutes. Like the charts it only knows
+    // the minutes when this page was open; the rest stays hatched.
+    function drawLog() {
+        const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
+        const runs = runsOf("State");
+        $("hours").innerHTML = hoursAxis(from, now);
         if (!runs.length) { $("why").textContent = "Nincs adat"; return; }
-        const pos = t => ((t - from) / KEEP * 100).toFixed(2);
-        const clock = t => new Date(t * STEP).toLocaleTimeString("hu", { hour: "2-digit", minute: "2-digit" });
         const cur = runs[runs.length - 1];
         const sel = picked === null ? null : runs.find(r => picked >= r.a && picked < r.b);
         $("bar").innerHTML = runs.map(r => '<i class="s' + Math.floor(r.v) + (r === sel ? " pick" : "") +
-            '" style="left:' + pos(Math.max(r.a, from)) + "%;width:" + ((r.b - Math.max(r.a, from)) / KEEP * 100).toFixed(2) + '%"></i>').join("");
-        let hours = "";
-        for (let t = from; t <= now; t++) {
-            if (new Date(t * STEP).getMinutes() === 0 && t - from > KEEP * .12 && now - t > KEEP * .25) hours += '<span style="left:' + pos(t) + '%">' + clock(t) + "</span>";
-        }
-        $("hours").innerHTML = hours + '<span class="end">most</span>';
+            '"' + place(r, from) + '></i>').join("");
         const name = v => STATES[v] || "Ismeretlen állapot";
         const one = sel || cur, mins = cur.b - cur.a - 1;
         const since = runs.length > 1 && runs[runs.length - 2].b === cur.a;     // whether its start was seen
@@ -600,15 +625,27 @@ button.wait {
         const known = !isNaN(ch) || !isNaN(dhw);
         $("flame").classList.toggle("on", ch > 0);
         $("boiler").classList.toggle("on", dhw > 0);
-        $("heat").textContent = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + HMV" : "Fűt") : dhw > 0 ? "HMV" : "Nem fűt";
+        const text = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + HMV" : "Fűt") : dhw > 0 ? "HMV" : "Nem fűt";
+        $("icons").setAttribute("aria-label", text);
+
+        const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
+        if (known) {
+            // 1 = heating, 2 = hot water, 3 = both; what was on at any time in a minute counts for it
+            const last = (hist.Heat || []).slice(-1)[0];
+            addHist("Heat", (ch > 0 ? 1 : 0) | (dhw > 0 ? 2 : 0) | (last && last[0] === now ? last[1] : 0));
+        }
+        $("heatBar").innerHTML = runsOf("Heat").map(r =>
+            '<i' + (r.v & 1 ? ' class="ch"' : "") + place(r, from) + '></i><i class="w' + (r.v & 2 ? " dhw" : "") + '"' + place(r, from) + "></i>").join("");
+        $("heatBar").setAttribute("aria-label", "Fűtés és HMV az utolsó 3 órában");
+        $("heatHours").innerHTML = hoursAxis(from, now);
     }
 
     // whether mode 1 comes from an open window, and which mode follows it
     async function readWindow(sensors) {
         if (Math.round(value(sensors, "Data", "Mode").v) !== 1 || !hasVars) { win = null; return; }
         try {
-            const m = /^\s*(\d+)[\d.]*;(\d+)/.exec(await get("/futngv.esp"));
-            win = m && m[2] === "1" ? { back: +m[1] } : null;
+            const m = parseFloat(await get("/futngv.esp"));
+            win = m > 1 ? { back: Math.round(m) } : null;
         } catch (e) {
             if (e.message === "404") { hasVars = false; win = null; }
         }
@@ -834,6 +871,7 @@ button.wait {
         const mine = want = { mode, until: Date.now() + 8000 };
         for (const x of $("modes").querySelectorAll("button")) x.classList.toggle("wait", x === b);
         try {
+            if (mode < 5) await get("/control?cmd=Let,1," + mode);
             await get("/control?cmd=event,RemoteTime=" + mode);
         } catch (err) {
             if (want === mine) {
