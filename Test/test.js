@@ -45,7 +45,7 @@ var nTh = 0;
 var nThX = 1;
 
 // Fetching and control-related variables
-var durationF = 2000;                  // Delay for fetching JSON data
+var durationF = 10000;                 // Delay for fetching JSON data
 var fJ;                              // FetchJson interval
 var fetchAbort = new AbortController(); // Controller for aborting fetch requests
 let isFetching = false;                 // Flag to track fetch status
@@ -135,8 +135,8 @@ async function fetchJson(vFj) {
     isFetching = true;
     // set individual interval for each unit
     if (!window.configMode) {
-        durationF = selectionData?.iV ?? 2000;
-        nThX = selectionData?.CiV ?? 5;
+        durationF = selectionData?.iV ?? 10000;
+        nThX = selectionData?.CiV ?? (selectionData?.iV ? 5 : 1); // plugin stats for charts: every 10 s by default
     }
 
     try {
@@ -688,7 +688,7 @@ async function fetchJson(vFj) {
     if (firstRun) {
         if (!document.cookie.includes("Snd=")) mC("Snd");
 
-        // Start fetching JSON data every 2 seconds
+        // Keep fetching JSON data every durationF ms
         clearTimeout(fJ);
         fJ = setInterval(fetchJson, durationF);
 
