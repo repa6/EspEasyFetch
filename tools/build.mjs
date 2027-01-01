@@ -94,7 +94,8 @@ async function dashboard() {
 // Ids, classes and animations of the heating page that get one-letter names. Every whole word is
 // replaced, in the style, markup and script alike, so list only words used for nothing else.
 const HEATING_NAMES = ("heatHours heatBar tClose tNote tName hbStale hbRing histA histL thermo boiler flame icons "
-    + "modes trend knob steps above below dhw temp goal room hours").split(" ");
+    + "modes trend knob steps above below dhw temp goal room hours ring note").split(" ");
+if (HEATING_NAMES.length > 26) throw new Error("more short names than letters");
 const shortNames = page => page.replace(/[\w-]+/g, word => {
     const i = HEATING_NAMES.indexOf(word);
     return i < 0 ? word : String.fromCharCode(65 + i);

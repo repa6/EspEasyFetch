@@ -54,13 +54,16 @@ body {
 }
 
 header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+body > header {
     position: fixed;
     z-index: 1;
     inset: 0 0 auto;
-    display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 8px;
     height: 36px;
     background: var(--bar);
     border-bottom: 1px solid var(--border);
@@ -124,27 +127,34 @@ main {
 }
 
 button,
-.tile {
+.tile,
+#thermo,
+#adv {
     color: inherit;
     border: 1px solid var(--border);
     border-radius: 4px;
 }
 
-button {
+button, #win {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 5px;
+}
+
+button {
     height: 64px;
     background: var(--surface-2);
     cursor: pointer;
     transition: transform .12s ease, background-color .2s ease;
 }
 
-button span {
+#modes span {
     font-size: 8pt;
     font-weight: 700;
+    line-height: 1.1;
+    text-align: center;
     white-space: nowrap;
 }
 
@@ -160,17 +170,11 @@ button span {
 
 /* open window: an indicator, not a button */
 #win {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
     color: var(--muted);
     border: 1px dashed var(--border);
     border-radius: 4px;
 }
 
-#win span { font-size: 8pt; font-weight: 700; line-height: 1.1; text-align: center; }
 #win.on { color: var(--on-accent); background: var(--warn); border: 0; }
 
 @media (max-width: 374px) {
@@ -225,7 +229,7 @@ button.wait {
     min-height: 152px;
 }
 
-.state .cap { align-self: flex-start; }
+.state .head { align-self: stretch; }
 /* flame and hot water tank: outlines in their colour on the bar below, dim until active; they shrink on narrow cards */
 .icons { flex: 1; max-width: 100%; display: flex; align-items: center; gap: 20px; }
 .icons svg { width: 51px; min-width: 0; height: 68px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: .3; }
@@ -284,7 +288,7 @@ button.wait {
 .histL { fill: none; stroke: currentColor; stroke-width: 1.25px; opacity: .45; }
 
 /* timeline of what the rules decided */
-#log .head * { font-size: 8pt; }
+.state .head *, #log .head * { font-size: 8pt; }
 #log { display: flex; flex-direction: column; }
 #code { color: var(--muted); font-weight: 600; }
 
@@ -325,14 +329,11 @@ button.wait {
     width: min(92vw, 340px);
     margin: auto;
     padding: 12px;
-    color: var(--text);
     background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 4px;
 }
 
 #thermo::backdrop { background: #000000a6; }
-#thermo header { position: static; justify-content: space-between; height: auto; background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#thermo header { justify-content: space-between; }
 #thermo h2 { font-size: 13pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #tClose { width: 40px; height: 36px; background: none; font-size: 20px; }
 #ring { display: block; width: 100%; max-height: 60vh; touch-action: none; cursor: pointer; outline: none; }
@@ -353,10 +354,7 @@ button.wait {
 #adv {
     grid-column: 1 / -1;
     padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 4px;
     background: var(--surface-2);
-    color: var(--text);
     font-size: 9pt;
     font-weight: 700;
     text-align: center;
@@ -407,12 +405,12 @@ button.wait {
         <button data-mode="5"><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6Z"/></svg><span>15 perc</span></button>
     </div>
     <div class="tile state">
-        <div class="cap">Állapot</div>
+        <div class="head"><div class="cap">Állapot</div><span id="ot"></span></div>
         <div class="icons" id="icons" role="img">
             <svg id="flame" viewBox="0 0 48 64" aria-hidden="true"><path class="body" d="M26 4c1 13 18 20 18 37a20 20 0 0 1-40 0c0-8 4-13 8-18 0 6 2 9 5 10C20 24 19 14 26 4Z"/><path d="M25 36c1 6 8 8 8 14a9 9 0 0 1-18 0c0-4 2-6 4-8 1 2 2 3 3 3 2-3 2-6 3-9Z"/></svg>
             <svg id="boiler" viewBox="0 0 48 64" aria-hidden="true"><rect class="body" x="7" y="4" width="34" height="48" rx="9"/><path d="M13 32c4-4 7 4 11 0s7 4 11 0M19 13c-3 3 3 5 0 9M24 13c-3 3 3 5 0 9M29 13c-3 3 3 5 0 9M17 52v8M31 52v8"/></svg>
         </div>
-        <div id="heatBar" role="img"></div>
+        <div id="heatBar" role="img" aria-label="Fűtés és HMV az utolsó 3 órában"></div>
         <div class="hours" id="heatHours"></div>
     </div>
     <div class="tile" id="log">
@@ -426,7 +424,7 @@ button.wait {
 </main>
 <dialog id="thermo" aria-labelledby="tName">
     <header><h2 id="tName"></h2><button id="tClose" aria-label="Bezárás">&times;</button></header>
-    <svg id="ring" viewBox="0 0 200 180" tabindex="0" role="slider" aria-label="Beállított hőmérséklet"></svg>
+    <svg id="ring" viewBox="0 0 200 180" tabindex="0" role="slider" aria-valuemin="10" aria-valuemax="28" aria-label="Beállított hőmérséklet"></svg>
     <div class="steps"><button id="less" aria-label="Hidegebb">&minus;</button><button id="more" aria-label="Melegebb">+</button></div>
     <div id="tNote" role="status"></div>
 </dialog>
@@ -462,7 +460,7 @@ button.wait {
     const KEEP = 180;               // ...for this many minutes
     const TREND_HOLD = 600000;      // ms a trend arrow stays after the last change
 
-    const LOW = 10, HIGH = 28;      // set points the thermostat offers, °C
+    const LOW = 10, HIGH = 28;      // set points the thermostat offers, °C; also in the aria-value* of #ring
     // The rules need every set point to end in 5 hundredths. The person picks tenths (22.3),
     // and this is always added to what is saved (22.35).
     const EXTRA = .05;
@@ -533,7 +531,7 @@ button.wait {
         const t = trends[key] || (trends[key] = { v, d: 0, ts: now });
         if (v !== t.v) { t.d = v > t.v ? 1 : -1; t.v = v; t.ts = now; }
         else if (now - t.ts > TREND_HOLD) t.d = 0;
-        el.className = t.d < 0 ? "trend down" : "trend";
+        el.className = "trend" + (t.d < 0 ? " down" : "");
         el.textContent = t.d ? (t.d > 0 ? "\u25B2\uFE0E" : "\u25BC\uFE0E") : "";
     }
 
@@ -640,6 +638,10 @@ button.wait {
         $("boiler").classList.toggle("on", dhw > 0);
         const text = !known ? "Nincs adat" : ch > 0 ? (dhw > 0 ? "Fűt + HMV" : "Fűt") : dhw > 0 ? "HMV" : "Nem fűt";
         $("icons").setAttribute("aria-label", text);
+        // the boiler link, in the colours of the trend arrows; empty without an OpenTherm task
+        const online = value(sensors, "OpenTherm", "Online").v;
+        $("ot").className = "trend" + (online ? "" : " down");
+        $("ot").textContent = isNaN(online) ? "" : online ? "Online" : "Offline";
 
         const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
         if (known) {
@@ -649,7 +651,6 @@ button.wait {
         }
         $("heatBar").innerHTML = runsOf("Heat").map(r =>
             '<i class="' + ["", "ch", "dhw", "dhw"][r.v] + '"' + place(r, from) + "></i>").join("");
-        $("heatBar").setAttribute("aria-label", "Fűtés és HMV az utolsó 3 órában");
         $("heatHours").innerHTML = hoursAxis(from, now);
     }
 
@@ -751,14 +752,12 @@ button.wait {
         const [kx, ky] = at(deg(v), 80).split(" ");
         const ring = $("ring");
         ring.innerHTML = '<path d="' + arc(405) + '"/><path class="set" d="' + arc(deg(v)) + '"/>' +
-            (isNaN(t) ? "" : '<path class="now" d="M' + at(deg(t), 54) + "L" + at(deg(t), 63) + '"/>') +
+            (isNaN(t) ? "" : '<path class="now" d="M' + at(deg(t), 60) + "L" + at(deg(t), 66) + '"/>') +
             '<circle class="knob" cx="' + kx + '" cy="' + ky + '" r="11"/>' +
-            '<text x="100" y="66">BEÁLLÍTVA °C</text><text class="big" x="100" y="108">' + v.toFixed(1) + "</text>" +
-            '<text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + "</text>" +
+            '<text x="100" y="66">BEÁLLÍTVA</text><text class="big" x="100" y="108">' + v.toFixed(1) + "</text>" +
+            '<text x="152" y="108">°C</text><text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + " °C</text>" +
             '<text x="43" y="173">' + LOW + '</text><text x="157" y="173">' + HIGH + "</text>";
         ring.classList.toggle("heat", v + EXTRA > t);
-        ring.setAttribute("aria-valuemin", LOW);
-        ring.setAttribute("aria-valuemax", HIGH);
         ring.setAttribute("aria-valuenow", v);
     }
 
