@@ -240,7 +240,7 @@ button.wait {
 
 .room { height: 104px; display: flex; flex-direction: column; justify-content: space-between; }
 .head { display: flex; justify-content: space-between; gap: 4px; }
-.head .cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.head .cap, #tName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .temp {
     text-align: right;
@@ -334,20 +334,22 @@ button.wait {
 
 #thermo::backdrop { background: #000000a6; }
 #thermo header { justify-content: space-between; }
-#thermo h2 { font-size: 13pt; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tName { font-size: 13pt; }
 #tClose { width: 40px; height: 36px; background: none; font-size: 20px; }
 #ring { display: block; width: 100%; max-height: 60vh; touch-action: none; cursor: pointer; outline: none; }
-#ring:focus-visible .knob { stroke: var(--accent); }
 #ring path { fill: none; stroke: var(--surface-2); stroke-width: 14; stroke-linecap: round; }
 #ring .set { stroke: var(--accent); }
-#ring .now { stroke: var(--text); stroke-width: 3; }
-#ring .knob { fill: var(--text); stroke: var(--surface); stroke-width: 3; }
-#ring.heat .set { stroke: var(--above); }
+#ring .heat { stroke: var(--above); }
+/* the measured temperature: a line across the ring; its stroke makes the gap */
+#ring rect { fill: var(--text); stroke: var(--surface); stroke-width: 3; }
+#ring circle { fill: var(--surface); stroke: var(--text); stroke-width: 4; }
+#ring:focus-visible circle { fill: var(--muted); }
 #ring text { text-anchor: middle; fill: var(--muted); font-size: 9px; }
 #ring .big { fill: var(--text); font-size: 40px; font-weight: 700; letter-spacing: -.04em; }
 .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .steps button { height: 52px; font-size: 22px; touch-action: manipulation; }
-#tNote { min-height: 1.6em; margin-top: 8px; font-size: 9pt; text-align: center; color: var(--muted); }
+#tNote, #note, #adv { font-size: 9pt; text-align: center; }
+#tNote { min-height: 1.6em; margin-top: 8px; color: var(--muted); }
 #tNote.bad { color: var(--accent-2); }
 
 /* opens the EasyFetch dashboard, see fut.esp */
@@ -365,9 +367,7 @@ button.wait {
 #note {
     grid-column: 1 / -1;
     min-height: 2.8em;
-    font-size: 9pt;
     line-height: 1.4;
-    text-align: center;
     color: var(--accent-2);
 }
 
@@ -538,14 +538,14 @@ button.wait {
     function addHist(key, v) {
         const step = Math.floor(Date.now() / STEP);
         const h = Array.isArray(hist[key]) ? hist[key] : (hist[key] = []);
-        const last = h[h.length - 1];
+        const last = h.at(-1);
         if (last && last[0] === step) last[1] = v; else h.push([step, v]);
         while (h.length && h[0][0] <= step - KEEP) h.shift();
         return h;
     }
 
     function histSvg(h) {
-        const t0 = h[0][0], span = h[h.length - 1][0] - t0;
+        const t0 = h[0][0], span = h.at(-1)[0] - t0;
         if (span <= 0) return "";
         const vs = h.map(p => p[1]), lo = Math.min(...vs), range = Math.max(...vs) - lo;
         const x = t => ((t - t0) / span * 100).toFixed(2);
@@ -554,13 +554,13 @@ button.wait {
         const segs = [[]];
         h.forEach((p, i) => {
             if (i && p[0] - h[i - 1][0] > 2) segs.push([]);
-            segs[segs.length - 1].push(p);
+            segs.at(-1).push(p);
         });
         let line = "", area = "";
         for (const s of segs.filter(s => s.length > 1)) {
             const pts = s.map(p => x(p[0]) + "," + y(p[1])).join(" L");
             line += "M" + pts;
-            area += "M" + x(s[0][0]) + ",100 L" + pts + " L" + x(s[s.length - 1][0]) + ",100Z";
+            area += "M" + x(s[0][0]) + ",100 L" + pts + " L" + x(s.at(-1)[0]) + ",100Z";
         }
         return line && '<svg class="hist" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="histA" d="' + area +
             '"/><path class="histL" d="' + line + '" vector-effect="non-scaling-stroke"/></svg>';
@@ -570,7 +570,7 @@ button.wait {
     function runsOf(key) {
         const runs = [];
         for (const [t, v] of hist[key] || []) {
-            const last = runs[runs.length - 1];
+            const last = runs.at(-1);
             const joined = last && t - last.b <= 1;
             if (joined) last.b = t;
             if (joined && last.v === v) last.b = t + 1; else runs.push({ v, a: t, b: t + 1 });
@@ -598,15 +598,15 @@ button.wait {
     function drawLog() {
         const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
         const runs = runsOf("State");
-        $("hours").innerHTML = hoursAxis(from, now);
+        $("hours").innerHTML = $("heatHours").innerHTML = hoursAxis(from, now);
         if (!runs.length) { $("why").textContent = "Nincs adat"; return; }
-        const cur = runs[runs.length - 1];
+        const cur = runs.at(-1);
         const sel = picked === null ? null : runs.find(r => picked >= r.a && picked < r.b);
         $("bar").innerHTML = runs.map(r => '<i class="s' + Math.floor(r.v) + (r === sel ? " pick" : "") +
             '"' + place(r, from) + '></i>').join("");
         const name = v => STATES[v] || "Ismeretlen állapot";
         const one = sel || cur, mins = cur.b - cur.a - 1;
-        const since = runs.length > 1 && runs[runs.length - 2].b === cur.a;     // whether its start was seen
+        const since = runs.at(-2)?.b === cur.a;     // whether its start was seen
         const none = picked !== null && !sel;
         // three lines: heating or not, why, and for how long (or when, for a tapped part)
         const time = one !== cur ? clock(one.a) + (one.b - one.a > 1 ? "–" + clock(one.b) : "")
@@ -646,12 +646,11 @@ button.wait {
         const now = Math.floor(Date.now() / STEP), from = now - KEEP + 1;
         if (known) {
             // 1 = heating, 2 = hot water; a minute with either keeps it when the boiler stops
-            const last = (hist.Heat || []).slice(-1)[0];
+            const last = (hist.Heat || []).at(-1);
             addHist("Heat", dhw > 0 ? 2 : ch > 0 ? 1 : last && last[0] === now ? last[1] : 0);
         }
         $("heatBar").innerHTML = runsOf("Heat").map(r =>
             '<i class="' + ["", "ch", "dhw", "dhw"][r.v] + '"' + place(r, from) + "></i>").join("");
-        $("heatHours").innerHTML = hoursAxis(from, now);
     }
 
     // whether mode 1 comes from an open window, and which mode follows it
@@ -744,26 +743,27 @@ button.wait {
     // the set point in the pop-up as the person sees it: whole tenths, without EXTRA
     const pickOf = i => Math.floor((goals[i] ? goals[i].v : seen[i].g.v) * 10 + .01) / 10;
 
+    // x kept within the scale, or within "over" past its ends
+    const inside = (x, over) => Math.min(HIGH + over, Math.max(LOW - over, x));
+
     function drawRing() {
         const v = pickOf(open), t = seen[open].t.v;
-        const deg = x => 135 + (Math.min(HIGH, Math.max(LOW, x)) - LOW) / (HIGH - LOW) * 270;
-        const at = (d, r) => (100 + r * Math.cos(d * Math.PI / 180)).toFixed(1) + " " + (100 + r * Math.sin(d * Math.PI / 180)).toFixed(1);
-        const arc = to => "M" + at(135, 80) + "A80 80 0 " + (to - 135 > 180 ? 1 : 0) + " 1 " + at(to, 80);
-        const [kx, ky] = at(deg(v), 80).split(" ");
+        // turns what is drawn at 3 o'clock to the place of x, or just past the end; the ring's 270 degrees start at 135
+        const turn = x => ' transform="rotate(' + (135 + (inside(x, .3) - LOW) * (270 / (HIGH - LOW))) + ' 100 100)"';
+        const arc = 'd="M43.4 156.6A80 80 0 1 1 156.6 156.6"';
         const ring = $("ring");
-        ring.innerHTML = '<path d="' + arc(405) + '"/><path class="set" d="' + arc(deg(v)) + '"/>' +
-            (isNaN(t) ? "" : '<path class="now" d="M' + at(deg(t), 60) + "L" + at(deg(t), 66) + '"/>') +
-            '<circle class="knob" cx="' + kx + '" cy="' + ky + '" r="11"/>' +
+        ring.innerHTML = "<path " + arc + '/><path class="' + (v + EXTRA > t ? "heat" : "set") + '" pathLength="' + (HIGH - LOW) + '" stroke-dasharray="' + (inside(v, 0) - LOW) + ' 99" ' + arc + "/>" +
+            '<circle cx="180" cy="100" r="10.5"' + turn(v) + "/>" +
+            (isNaN(t) ? "" : '<rect x="164.5" y="96.5" width="31" height="7" rx="3.5"' + turn(t) + "/>") +
             '<text x="100" y="66">BEÁLLÍTVA</text><text class="big" x="100" y="108">' + v.toFixed(1) + "</text>" +
             '<text x="152" y="108">°C</text><text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + " °C</text>" +
-            '<text x="43" y="173">' + LOW + '</text><text x="157" y="173">' + HIGH + "</text>";
-        ring.classList.toggle("heat", v + EXTRA > t);
+            '<text x="55" y="178">' + LOW + '</text><text x="145" y="178">' + HIGH + "</text>";
         ring.setAttribute("aria-valuenow", v);
     }
 
     // shows the new set point at once and sends it when it has been left alone for a moment
     function setGoal(pick) {
-        pick = Math.round(Math.min(HIGH, Math.max(LOW, pick)) * 10) / 10;
+        pick = Math.round(inside(pick, 0) * 10) / 10;
         if (pick === pickOf(open)) return;
         goals[open] = { v: Math.round((pick + EXTRA) * 100) / 100, until: Infinity };
         note("Küldés…", true);

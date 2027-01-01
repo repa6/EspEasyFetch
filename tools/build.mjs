@@ -29,8 +29,8 @@ function blocks(size) {
 
 // Oldest browsers the CSS must work in; keeps the -webkit- prefixes Safari needs
 const dashboardTargets = { chrome: 90 << 16, firefox: 90 << 16, safari: 14 << 16, ios_saf: 14 << 16 };
-// The heating page's pop-up is a <dialog>, which Safari has since 15.4 anyway
-const heatingTargets = { chrome: 90 << 16, firefox: 98 << 16, safari: 15 << 16 | 4 << 8, ios_saf: 15 << 16 | 4 << 8 };
+// The heating page's pop-up is a <dialog>, which Safari has since 15.4 anyway; it also uses Array.at (Chrome 92)
+const heatingTargets = { chrome: 92 << 16, firefox: 98 << 16, safari: 15 << 16 | 4 << 8, ios_saf: 15 << 16 | 4 << 8 };
 const css = (code, targets = dashboardTargets) => lightning.transform({
     filename: "page.css", code: Buffer.from(code), minify: true, targets,
     exclude: lightning.Features.LightDark | lightning.Features.Colors
@@ -94,7 +94,7 @@ async function dashboard() {
 // Ids, classes and animations of the heating page that get one-letter names. Every whole word is
 // replaced, in the style, markup and script alike, so list only words used for nothing else.
 const HEATING_NAMES = ("heatHours heatBar tClose tNote tName hbStale hbRing histA histL thermo boiler flame icons "
-    + "modes trend knob steps above below dhw temp goal room hours ring note").split(" ");
+    + "modes trend steps above below dhw temp goal room hours ring note").split(" ");
 if (HEATING_NAMES.length > 26) throw new Error("more short names than letters");
 const shortNames = page => page.replace(/[\w-]+/g, word => {
     const i = HEATING_NAMES.indexOf(word);
