@@ -753,8 +753,8 @@ button.wait {
         const arc = 'd="M43.4 156.6A80 80 0 1 1 156.6 156.6"';
         const ring = $("ring");
         ring.innerHTML = "<path " + arc + '/><path class="' + (v + EXTRA > t ? "heat" : "set") + '" pathLength="' + (HIGH - LOW) + '" stroke-dasharray="' + (inside(v, 0) - LOW) + ' 99" ' + arc + "/>" +
+            (isNaN(t) ? "" : '<rect x="163.5" y="96.5" width="33" height="7" rx="3.5"' + turn(t) + "/>") +
             '<circle cx="180" cy="100" r="10.5"' + turn(v) + "/>" +
-            (isNaN(t) ? "" : '<rect x="164.5" y="96.5" width="31" height="7" rx="3.5"' + turn(t) + "/>") +
             '<text x="100" y="66">BEÁLLÍTVA</text><text class="big" x="100" y="108">' + v.toFixed(1) + "</text>" +
             '<text x="152" y="108">°C</text><text x="100" y="130">most ' + (isNaN(t) ? "–" : t.toFixed(seen[open].t.dec)) + " °C</text>" +
             '<text x="55" y="178">' + LOW + '</text><text x="145" y="178">' + HIGH + "</text>";
