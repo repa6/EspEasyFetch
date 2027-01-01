@@ -520,10 +520,9 @@ button.wait {
 
     // value of a task as { v: number or NaN, dec: decimals, at: "task number,value number" }; names ignore case, as in ESPEasy
     function value(sensors, task, name) {
-        const same = (a, b) => String(a).toLowerCase() === b.toLowerCase();
-        const s = sensors.find(s => same(names[s.TaskNumber], task));
-        const i = s && (s.TaskValues || []).find(i => same(i.Name, name));
-        return { v: i ? parseFloat(i.Value) : NaN, dec: i && i.NrDecimals != null ? i.NrDecimals : 2, at: i ? s.TaskNumber + "," + i.ValueNumber : "" };
+        const s = sensors.find(s => names[s.TaskNumber] === task.toLowerCase());
+        const i = s?.TaskValues?.find(i => String(i.Name).toLowerCase() === name.toLowerCase());
+        return { v: i ? parseFloat(i.Value) : NaN, dec: i?.NrDecimals ?? 2, at: i ? s.TaskNumber + "," + i.ValueNumber : "" };
     }
 
     function trend(key, text, el) {
@@ -630,7 +629,7 @@ button.wait {
 
     // the house and the hot water, as the boiler reports them
     function drawHeat(sensors) {
-        const has = Object.values(names).some(n => n.toLowerCase() === "opentherm");
+        const has = Object.values(names).includes("opentherm");
         const ch = has ? value(sensors, "OpenTherm", "CHactive").v : value(sensors, "Data", "Relay").v;
         const dhw = has ? value(sensors, "OpenTherm", "DHWactive").v : 0;
         const known = !isNaN(ch) || !isNaN(dhw);
@@ -650,7 +649,7 @@ button.wait {
             addHist("Heat", dhw > 0 ? 2 : ch > 0 ? 1 : last && last[0] === now ? last[1] : 0);
         }
         $("heatBar").innerHTML = runsOf("Heat").map(r =>
-            '<i class="' + ["", "ch", "dhw", "dhw"][r.v] + '"' + place(r, from) + "></i>").join("");
+            '<i class="' + ["", "ch", "dhw"][r.v] + '"' + place(r, from) + "></i>").join("");
     }
 
     // whether mode 1 comes from an open window, and which mode follows it
@@ -858,8 +857,10 @@ button.wait {
             const sensors = json.Sensors || [];
             if (!names) {
                 names = {};
-                for (const s of sensors) names[s.TaskNumber] = String(s.TaskName);
-                $("unit").textContent = json.System["Unit Name"];
+                for (const s of sensors) names[s.TaskNumber] = String(s.TaskName).toLowerCase();
+                // sensorupdate has no load, so this stays as it was when the page opened; absent just after a boot
+                const load = json.System.Load;
+                $("unit").textContent = json.System["Unit Name"] + (load ? " (" + Math.round(load) + "%)" : "");
             }
             await readWindow(sensors);
             draw(sensors);
@@ -871,7 +872,7 @@ button.wait {
         }
         busy = false;
         clearTimeout(timer);
-        timer = setTimeout(poll, again ? 0 : want || Object.keys(goals).length ? 1000 : POLL);
+        timer = setTimeout(poll, again ? 0 : want || Object.keys(goals).length ? 2000 : POLL);
         again = false;
     }
 
